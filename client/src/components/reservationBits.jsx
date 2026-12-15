@@ -24,4 +24,4 @@ export const PaymentBadge = ({ r }) =>
   );
 
 // Query keys that show reservation data. Invalidate these after any change.
-export const RESERVATION_KEYS = ['schedule', 'availability', 'reservations', 'reservation', 'customer-reservations'];
+export const RESERVATION_KEYS = ['schedule', 'availability', 'reservations', 'reservation', 'customer-reservations', 'dashboard-summary', 'revenue', 'utilization', 'unpaid'];

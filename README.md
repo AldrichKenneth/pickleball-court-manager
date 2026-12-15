@@ -120,19 +120,24 @@ client/
   - Payments cannot exceed the balance. A void keeps the payment in the list (struck through, with a reason) but stops it counting. Only admins can void.
   - Add-ons are copied into the booking (name and price) so a later catalog price change never alters old bookings. They can be edited only while the booking is `reserved`, and never below what was already paid.
   - Notes can be edited at any status. To change court, date or hours, cancel and rebook.
+- **Dashboard and report definitions (Day 4)**:
+  - **Revenue** is money actually collected: payments that are not voided, counted on the Manila day each payment was received. A deposit paid today for a future booking is today's revenue. Voiding a payment removes it. A cancelled booking's payment counts until an admin voids it (that is the refund).
+  - **Utilization** is booked hours divided by available hours. Booked = reserved, completed and no-show hours (cancelled bookings freed theirs). Available = the open hours in Settings, per day, for **active courts only**. A court in maintenance shows no percentage and is left out of the overall figure.
+  - **Unpaid** lists bookings that are not cancelled and have an unpaid or partial status, oldest first. Overdue means the play date is before today. Cancelled bookings with money still on record are listed separately as **refunds due** and are not part of the unpaid totals.
+  - Endpoints: `GET /api/dashboard/summary?date=`, `GET /api/reports/revenue?from=&to=&groupBy=day|month`, `GET /api/reports/utilization?from=&to=`, `GET /api/reports/unpaid?date=&limit=`. Day grouping is limited to 366 days, month grouping to 60 months. Missing dates default to today in Manila.
 
 ## 5. Tests
 
 ```
 cd server
-npm test          # logic, auth, validation and booking-rule tests; no database needed
-npm run test:db   # booking guard and full reservation flow against a temporary MongoDB
+npm test          # logic, auth, validation, booking and report-rule tests; no database needed
+npm run test:db   # booking guard, reservation flow and report totals against a temporary MongoDB
 ```
 
 `test:db` downloads a MongoDB binary the first time (needs internet once) and runs it in memory, so it never
 touches your real data. These database tests were written but could not be run where this starter was built,
 so run them as soon as you copy the Day 2 files; if one fails, send me the output before building on it.
-`booking.db.test.js` and `reservations.db.test.js` passed on your machine; `lifecycle.db.test.js` (new, Day 3) has not been run yet.
+`booking.db.test.js`, `reservations.db.test.js` and `lifecycle.db.test.js` passed on your machine; `reports.db.test.js` (new, Day 4) has not been run yet.
 
 For endpoint testing, create a Bruno (or Postman) collection with an environment variable `baseUrl =
 http://localhost:5000/api`. Log in once; the cookie is kept automatically. Alternatively copy the `token` from the

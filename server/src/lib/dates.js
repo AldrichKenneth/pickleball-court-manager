@@ -50,3 +50,28 @@ export function addDays(date, n) {
   const dt = new Date(Date.UTC(y, m - 1, d + n));
   return dt.toISOString().slice(0, 10);
 }
+
+const utcMs = (date) => {
+  const [y, m, d] = date.split('-').map(Number);
+  return Date.UTC(y, m - 1, d);
+};
+
+// Number of days from `from` to `to`, both included. Zero or negative when `to` is before `from`.
+export const daysInclusive = (from, to) => Math.round((utcMs(to) - utcMs(from)) / 86_400_000) + 1;
+
+// Every date from `from` to `to`, inclusive, as "YYYY-MM-DD".
+export function eachDay(from, to) {
+  return Array.from({ length: Math.max(daysInclusive(from, to), 0) }, (_, i) => addDays(from, i));
+}
+
+// The instant a Manila calendar day begins. Manila is UTC+8 all year.
+export const startOfDayManila = (date) => new Date(`${date}T00:00:00+08:00`);
+
+export const firstOfMonth = (date) => `${date.slice(0, 7)}-01`;
+
+// Moves a date back by whole months and lands on the 1st: ("2026-12-16", 11) -> "2026-01-01".
+export function firstOfMonthsAgo(date, months) {
+  const [y, m] = date.split('-').map(Number);
+  const idx = y * 12 + (m - 1) - months;
+  return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, '0')}-01`;
+}

@@ -9,6 +9,8 @@ import Reservations from '@/pages/Reservations';
 import ReservationDetails from '@/pages/ReservationDetails';
 import CustomerDetails from '@/pages/CustomerDetails';
 import Addons from '@/pages/Addons';
+import Dashboard from '@/pages/Dashboard';
+import Reports from '@/pages/Reports';
 import Placeholder from '@/pages/Placeholder';
 
 export default function App() {
@@ -20,13 +22,13 @@ export default function App() {
         {/* Any logged-in user */}
         <Route element={<ProtectedRoute />}>
           <Route element={<Layout />}>
-            <Route index element={<Placeholder title="Dashboard" day={4} note="Mockup is in the project plan." />} />
+            <Route index element={<Dashboard />} />
             <Route path="schedule" element={<Schedule />} />
             <Route path="reservations" element={<Reservations />} />
             <Route path="reservations/:id" element={<ReservationDetails />} />
             <Route path="customers" element={<Customers />} />
             <Route path="customers/:id" element={<CustomerDetails />} />
-            <Route path="reports" element={<Placeholder title="Reports" day={4} />} />
+            <Route path="reports" element={<Reports />} />
           </Route>
         </Route>
 

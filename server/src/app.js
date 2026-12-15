@@ -15,7 +15,8 @@ import scheduleRoutes from './routes/schedule.js';
 import availabilityRoutes from './routes/availability.js';
 import reservationRoutes from './routes/reservations.js';
 import addonRoutes from './routes/addons.js';
-import { planned } from './routes/planned.js';
+import dashboardRoutes from './routes/dashboard.js';
+import reportRoutes from './routes/reports.js';
 
 export function createApp() {
   const app = express();
@@ -44,8 +45,8 @@ export function createApp() {
 
   // Built on later days (see the project plan).
   api.use('/addons', addonRoutes);
-  api.use('/dashboard', planned(4, 'dashboard summary'));
-  api.use('/reports', planned(4, 'reports'));
+  api.use('/dashboard', dashboardRoutes);
+  api.use('/reports', reportRoutes);
 
   app.use('/api', api);
 

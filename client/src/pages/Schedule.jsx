@@ -150,6 +150,22 @@ export default function Schedule() {
     onError: (err) => setNotice({ tone: 'error', text: err.message }),
   });
 
+  // The dashboard's "+ New reservation" links here with ?book=1: open the drawer once, then drop the flag.
+  const wantsBooking = params.get('book');
+  useEffect(() => {
+    if (!wantsBooking || !day) return;
+    openDrawer({ date: day.now.date });
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('book');
+        return next;
+      },
+      { replace: true },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsBooking, day]);
+
   const isToday = day && day.date === day.now.date;
   const hours = day?.courts[0]?.hours.map((c) => c.hour) ?? [];
   const firstHour = hours[0];
