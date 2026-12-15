@@ -18,7 +18,8 @@ const schema = z.object({
 
 const blank = { fullName: '', contactNumber: '', email: '', notes: '' };
 
-function CustomerForm({ customer, onDone }) {
+// onDone(saved) receives the saved customer, or nothing when cancelled. The booking drawer reuses this form.
+export function CustomerForm({ customer, onDone }) {
   const qc = useQueryClient();
   const [serverError, setServerError] = useState('');
   const {
@@ -34,9 +35,9 @@ function CustomerForm({ customer, onDone }) {
 
   const save = useMutation({
     mutationFn: (values) => (customer ? put(`/customers/${customer._id}`, values) : post('/customers', values)),
-    onSuccess: () => {
+    onSuccess: (saved) => {
       qc.invalidateQueries({ queryKey: ['customers'] });
-      onDone();
+      onDone(saved);
     },
     onError: (err) => setServerError(err.message),
   });
@@ -57,7 +58,7 @@ function CustomerForm({ customer, onDone }) {
       </Field>
       {serverError && <p className="rounded-md bg-red-50 p-2 text-sm text-red-700">{serverError}</p>}
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="secondary" onClick={onDone}>
+        <Button type="button" variant="secondary" onClick={() => onDone()}>
           Cancel
         </Button>
         <Button type="submit" disabled={save.isPending}>

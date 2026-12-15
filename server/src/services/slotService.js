@@ -1,8 +1,7 @@
 import mongoose from 'mongoose';
 import Slot from '../models/Slot.js';
 import { conflict } from '../lib/errors.js';
-
-const hourLabel = (h) => `${((h + 11) % 12) + 1}${h < 12 || h === 24 ? ' AM' : ' PM'}`;
+import { hourLabel } from '../lib/dates.js';
 
 // Books one slot per hour for a reservation.
 //
@@ -43,6 +42,11 @@ export async function reserveSlots({ reservationId, courtId, courtName = 'this c
     throw err;
   }
   return docs;
+}
+
+// Used when a booking attempt fails before its reservation exists: the slots have no owner, so remove them.
+export async function discardSlots(reservationId) {
+  await Slot.deleteMany({ reservation: reservationId });
 }
 
 // Cancelling frees the hours (isActive false) but keeps the rows as history.

@@ -9,10 +9,12 @@ MERN stack: MongoDB (local), Express 5, React 19 (Vite), Node.js. Plain JavaScri
 |---|---|
 | Database models | All 7 collections, including the unique partial index that prevents double-booking |
 | Login | HttpOnly cookie (also accepts a Bearer token for API clients), admin and staff roles |
-| API (working) | `/api/auth`, `/users` (admin), `/courts`, `/customers`, `/settings` |
-| API (placeholders, return 501) | `/addons`, `/schedule`, `/availability`, `/reservations`, `/dashboard`, `/reports` |
-| Booking guard | `server/src/services/slotService.js`: insert slots, roll back on conflict, release on cancel |
-| Frontend | Login, app shell with role-aware sidebar, **Courts page as the reference CRUD pattern**, placeholders for the rest |
+| API (working) | `/api/auth`, `/users` (admin), `/courts`, `/customers` (incl. `/customers/walk-in`), `/settings`, `/schedule`, `/availability` (incl. `/availability/walk-in`), `POST` and `GET /:id` on `/reservations` |
+| API (placeholders, return 501) | `/addons`, the rest of `/reservations` (list, edit, cancel, status, payments), `/dashboard`, `/reports` |
+| Booking guard | `server/src/services/slotService.js`: insert slots, roll back on conflict, discard on failed create, release on cancel |
+| Booking service | `server/src/services/bookingService.js`: window rules, per-hour pricing, deposit, `PB-YYYYMMDD-NNN` code |
+| Schedule | `server/src/services/scheduleService.js`: builds the court-by-hour grid, free ranges, walk-in court choice |
+| Frontend | Login, app shell with role-aware sidebar, Courts, Customers, Settings, and the **Schedule grid with the New reservation drawer and Walk-in button**; placeholders for the rest |
 | Tests | Logic, auth and API tests (run now); database tests for the booking guard (run on your machine) |
 
 Everything else follows `Pickleball_Court_Manager_Project_Plan.docx` (the 5-day plan, full schema and API list).
@@ -102,19 +104,27 @@ client/
 - **Business rules go in `services/`**, not in route handlers, so create, reschedule and schedule share them.
 - **Express 5**: async handlers can simply `throw`; no try/catch or wrapper needed. Use the helpers in `lib/errors.js`.
 - **Booking order**: generate the reservation `_id` first (`newId()`), call `reserveSlots(...)`, then create the
-  reservation document with that same `_id`. If creating the reservation fails, call `releaseSlots(id)`.
+  reservation document with that same `_id`. If creating the reservation fails, call `discardSlots(id)` (it deletes
+  the slots, because no reservation exists to own them). `releaseSlots(id)` is only for cancelling a real reservation:
+  it keeps the slot rows as history and frees the hours.
+- **Reservation code**: `PB-YYYYMMDD-NNN`, where the date is the **play date** and NNN counts up within that date.
+- **Walk-in guest**: one shared customer named `Walk-in guest`, created by `npm run seed` or on first use.
+  `GET /api/availability/walk-in` returns today, the current Manila hour, the first free active court and that
+  customer, for the Walk-in button.
+- **Unknown fields are rejected** on `POST /api/reservations` (`z.strictObject`). Add-ons arrive on Day 3.
 
 ## 5. Tests
 
 ```
 cd server
-npm test          # logic, auth and API tests; no database needed
-npm run test:db   # booking guard tests against a temporary MongoDB
+npm test          # logic, auth, validation and booking-rule tests; no database needed
+npm run test:db   # booking guard and full reservation flow against a temporary MongoDB
 ```
 
 `test:db` downloads a MongoDB binary the first time (needs internet once) and runs it in memory, so it never
 touches your real data. These database tests were written but could not be run where this starter was built,
-so run them early on Day 2; if one fails, fix `slotService.js` or the test before building on it.
+so run them as soon as you copy the Day 2 files; if one fails, send me the output before building on it.
+`booking.db.test.js` (6 tests) passed on your machine; `reservations.db.test.js` (new, Day 2) has not been run yet.
 
 For endpoint testing, create a Bruno (or Postman) collection with an environment variable `baseUrl =
 http://localhost:5000/api`. Log in once; the cookie is kept automatically. Alternatively copy the `token` from the

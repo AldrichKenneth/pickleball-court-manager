@@ -1,6 +1,7 @@
 // Tiny shared building blocks styled with Tailwind. You can swap these for shadcn/ui components later
 // (run `npx shadcn@latest init` in this folder) without touching the pages much.
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 
 const buttonStyles = {
   primary: 'bg-brand-600 text-white hover:bg-brand-700',
@@ -47,7 +48,8 @@ export function Modal({ title, onClose, children }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
-  return (
+  // Rendered into <body> so it can be opened from inside another form or label without nesting them.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" onMouseDown={onClose}>
       <div
         className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
@@ -58,7 +60,8 @@ export function Modal({ title, onClose, children }) {
         <h2 className="mb-4 text-lg font-semibold">{title}</h2>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

@@ -5,6 +5,7 @@ import Reservation from '../models/Reservation.js';
 import { validate } from '../middleware/validate.js';
 import { idParams, pageQuery } from '../lib/schemas.js';
 import { notFound } from '../lib/errors.js';
+import { getWalkInGuest } from '../services/customerService.js';
 
 const router = Router(); // mounted behind requireAuth
 
@@ -37,6 +38,11 @@ router.get('/', validate({ query: listQuery }), async (req, res) => {
     Customer.countDocuments(filter),
   ]);
   res.json({ items, total, page, limit });
+});
+
+// The shared record used by the Walk-in button. Must stay above '/:id' so it is not read as an id.
+router.get('/walk-in', async (_req, res) => {
+  res.json(await getWalkInGuest());
 });
 
 router.get('/:id', validate({ params: idParams }), async (req, res) => {

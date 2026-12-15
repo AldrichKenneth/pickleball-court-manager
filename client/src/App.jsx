@@ -4,6 +4,7 @@ import Login from '@/pages/Login';
 import Courts from '@/pages/Courts';
 import Customers from '@/pages/Customers';
 import Settings from '@/pages/Settings';
+import Schedule from '@/pages/Schedule';
 import Placeholder from '@/pages/Placeholder';
 
 export default function App() {
@@ -16,7 +17,7 @@ export default function App() {
         <Route element={<ProtectedRoute />}>
           <Route element={<Layout />}>
             <Route index element={<Placeholder title="Dashboard" day={4} note="Mockup is in the project plan." />} />
-            <Route path="schedule" element={<Placeholder title="Schedule" day={2} note="The hour-by-court grid." />} />
+            <Route path="schedule" element={<Schedule />} />
             <Route path="reservations" element={<Placeholder title="Reservations" day={3} />} />
             <Route path="reservations/:id" element={<Placeholder title="Reservation details" day={3} />} />
             <Route path="customers" element={<Customers />} />

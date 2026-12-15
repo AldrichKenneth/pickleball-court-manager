@@ -9,13 +9,15 @@ import Customer from '../models/Customer.js';
 import AddonItem from '../models/AddonItem.js';
 import Setting from '../models/Setting.js';
 import Slot from '../models/Slot.js';
+import Reservation from '../models/Reservation.js';
+import { getWalkInGuest } from '../services/customerService.js';
 
 const withSamples = process.argv.includes('--samples');
 const adminUsername = (process.env.SEED_ADMIN_USERNAME || 'admin').toLowerCase();
 const adminPassword = process.env.SEED_ADMIN_PASSWORD || 'ChangeMe123!';
 
 await mongoose.connect(env.mongoUri, { serverSelectionTimeoutMS: 5000 });
-await Slot.init(); // build the unique partial index
+await Promise.all([Slot.init(), Reservation.init()]); // build the unique indexes
 
 if (!(await User.exists({ username: adminUsername }))) {
   await User.create({
@@ -41,6 +43,9 @@ for (const c of courts) {
   await Court.updateOne({ name: c.name }, { $setOnInsert: c }, { upsert: true });
 }
 console.log('Courts ready.');
+
+await getWalkInGuest();
+console.log('Walk-in guest customer ready.');
 
 if (withSamples) {
   const addons = [

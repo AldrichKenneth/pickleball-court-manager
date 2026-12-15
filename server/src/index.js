@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import env, { assertEnv } from './config/env.js';
 import { createApp } from './app.js';
 import Slot from './models/Slot.js';
+import Reservation from './models/Reservation.js';
 
 assertEnv();
 
@@ -15,7 +16,7 @@ try {
 }
 
 // Make sure the double-booking guard exists before accepting requests.
-await Slot.init();
+await Promise.all([Slot.init(), Reservation.init()]);
 
 const app = createApp();
 app.set('trust proxy', false); // set to 1 only when deployed behind a reverse proxy

@@ -34,6 +34,9 @@ export function isSlotInPast(date, hour, now = new Date()) {
   return hour < cur.hour;
 }
 
+// 0..24 -> "12 AM", "6 AM", "12 PM", "10 PM" (24 = midnight at the end of the day)
+export const hourLabel = (h) => `${((h + 11) % 12) + 1} ${h % 24 < 12 ? 'AM' : 'PM'}`;
+
 export function addDays(date, n) {
   const [y, m, d] = date.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d + n));

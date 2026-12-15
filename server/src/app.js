@@ -11,6 +11,9 @@ import userRoutes from './routes/users.js';
 import courtRoutes from './routes/courts.js';
 import customerRoutes from './routes/customers.js';
 import settingsRoutes from './routes/settings.js';
+import scheduleRoutes from './routes/schedule.js';
+import availabilityRoutes from './routes/availability.js';
+import reservationRoutes from './routes/reservations.js';
 import { planned } from './routes/planned.js';
 
 export function createApp() {
@@ -34,12 +37,12 @@ export function createApp() {
   api.use('/courts', courtRoutes);
   api.use('/customers', customerRoutes);
   api.use('/settings', settingsRoutes);
+  api.use('/schedule', scheduleRoutes);
+  api.use('/availability', availabilityRoutes);
+  api.use('/reservations', reservationRoutes);
 
   // Built on later days (see the project plan).
   api.use('/addons', planned(3, 'add-on catalog'));
-  api.use('/schedule', planned(2, 'schedule grid'));
-  api.use('/availability', planned(2, 'availability'));
-  api.use('/reservations', planned(2, 'reservations'));
   api.use('/dashboard', planned(4, 'dashboard summary'));
   api.use('/reports', planned(4, 'reports'));
 
