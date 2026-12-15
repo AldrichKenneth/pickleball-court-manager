@@ -1,4 +1,4 @@
-// Reports: Revenue (money collected), Utilization (hours booked) and Unpaid. Pick a tab with ?tab=.
+// Reports: Revenue (money collected), Utilization (hours booked), Unpaid and Refunds due. Pick a tab with ?tab=.
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -11,6 +11,7 @@ const TABS = [
   { key: 'revenue', label: 'Revenue' },
   { key: 'utilization', label: 'Utilization' },
   { key: 'unpaid', label: 'Unpaid' },
+  { key: 'refunds', label: 'Refunds due' },
 ];
 
 function presets(today) {
@@ -196,22 +197,22 @@ function BookingTable({ items, today, showBalance = true, amountLabel = 'Balance
   );
 }
 
-function UnpaidTab() {
+// Shared by the Unpaid and Refunds tabs and by the tab label's count, so it is fetched once.
+function useUnpaid() {
   const today = manilaToday();
-  const { data, error } = useQuery({
-    queryKey: ['unpaid', today],
-    queryFn: () => get('/reports/unpaid', { date: today }),
-    retry: false,
-  });
+  return { today, ...useQuery({ queryKey: ['unpaid', today], queryFn: () => get('/reports/unpaid', { date: today }), retry: false }) };
+}
+
+function UnpaidTab() {
+  const { today, data, error } = useUnpaid();
   if (error) return <ErrorState error={error} />;
   if (!data) return <Loading />;
 
   return (
     <div data-testid="unpaid-tab">
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card testId="unpaid-balance" label="Total owed" value={peso(data.balance)} note={`${data.count} ${data.count === 1 ? 'reservation' : 'reservations'}`} />
+        <Card testId="unpaid-balance" label="Total owed to you" value={peso(data.balance)} note={`${data.count} ${data.count === 1 ? 'reservation' : 'reservations'}`} />
         <Card testId="unpaid-overdue" label="Overdue" value={peso(data.overdueBalance)} note={`${data.overdueCount} already played`} />
-        <Card testId="refund-total" label="Refunds due" value={peso(data.refundsDue.amount)} note={`${data.refundsDue.count} cancelled`} />
       </div>
 
       <h2 className="mb-2 text-base font-semibold">Unpaid and partly paid</h2>
@@ -223,13 +224,25 @@ function UnpaidTab() {
           {data.truncated && <p className="mt-2 text-xs text-slate-500">Showing the oldest {data.items.length} of {data.count}. The totals above cover all of them.</p>}
         </>
       )}
+    </div>
+  );
+}
 
-      <h2 className="mb-1 mt-8 text-base font-semibold">Refunds due</h2>
-      <p className="mb-2 text-sm text-slate-500">
+function RefundsTab() {
+  const { today, data, error } = useUnpaid();
+  if (error) return <ErrorState error={error} />;
+  if (!data) return <Loading />;
+
+  return (
+    <div data-testid="refunds-tab">
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Card testId="refund-total" label="Refunds due" value={peso(data.refundsDue.amount)} note={`${data.refundsDue.count} cancelled ${data.refundsDue.count === 1 ? 'booking' : 'bookings'}`} />
+      </div>
+      <p className="mb-3 max-w-2xl text-sm text-slate-500">
         Cancelled bookings that still have money on record. After you hand the money back, open the reservation and void the payment so it leaves your revenue.
       </p>
       {data.refundsDue.items.length === 0 ? (
-        <p className="text-sm text-slate-500">No refunds waiting.</p>
+        <EmptyState>No refunds waiting.</EmptyState>
       ) : (
         <BookingTable items={data.refundsDue.items} today={today} showBalance={false} amountLabel="Refund" amountOf={(r) => r.refundDue} />
       )}
@@ -242,6 +255,8 @@ export default function Reports() {
   const tab = TABS.some((t) => t.key === params.get('tab')) ? params.get('tab') : 'revenue';
   const today = manilaToday();
   const [range, setRange] = useState({ from: addDays(today, -29), to: today, groupBy: 'day' });
+  const { data: unpaid } = useUnpaid(); // for the count on the Refunds due tab
+  const refundCount = unpaid?.refundsDue.count ?? 0;
 
   return (
     <div>
@@ -259,14 +274,20 @@ export default function Reports() {
             }`}
           >
             {t.label}
+            {t.key === 'refunds' && refundCount > 0 && (
+              <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800" data-testid="refund-count">
+                {refundCount}
+              </span>
+            )}
           </button>
         ))}
       </div>
 
-      {tab !== 'unpaid' && <Filters range={range} setRange={setRange} showGroup={tab === 'revenue'} />}
+      {(tab === 'revenue' || tab === 'utilization') && <Filters range={range} setRange={setRange} showGroup={tab === 'revenue'} />}
       {tab === 'revenue' && <RevenueTab range={range} />}
       {tab === 'utilization' && <UtilizationTab range={range} />}
       {tab === 'unpaid' && <UnpaidTab />}
+      {tab === 'refunds' && <RefundsTab />}
       <p className="mt-6 text-xs text-slate-400">
         Revenue is money actually collected. <Link to="/reservations" className="underline">See all reservations</Link>
       </p>
