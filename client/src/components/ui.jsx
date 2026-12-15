@@ -76,3 +76,32 @@ export function EmptyState({ children }) {
 }
 
 export const peso = (n) => `₱${Number(n || 0).toLocaleString('en-PH')}`;
+
+// 0..24 -> "12 AM", "6 AM", "12 PM", "10 PM", "12 AM" (24 means midnight at the end of the day)
+export const hourLabel = (h) => `${((h + 11) % 12) + 1} ${h % 24 < 12 ? 'AM' : 'PM'}`;
+
+// Page controls for any list that returns { total, page, limit }.
+export function Pagination({ page, limit, total, onChange }) {
+  const pages = Math.max(1, Math.ceil(total / limit));
+  if (total === 0) return null;
+  const from = (page - 1) * limit + 1;
+  const to = Math.min(page * limit, total);
+  return (
+    <div className="mt-4 flex items-center justify-between text-sm text-slate-600">
+      <span>
+        Showing {from}-{to} of {total}
+      </span>
+      <div className="flex items-center gap-2">
+        <Button variant="secondary" disabled={page <= 1} onClick={() => onChange(page - 1)}>
+          Previous
+        </Button>
+        <span>
+          Page {page} of {pages}
+        </span>
+        <Button variant="secondary" disabled={page >= pages} onClick={() => onChange(page + 1)}>
+          Next
+        </Button>
+      </div>
+    </div>
+  );
+}
