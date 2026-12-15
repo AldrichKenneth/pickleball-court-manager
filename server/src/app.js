@@ -3,6 +3,7 @@ import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { rateLimit } from 'express-rate-limit';
+import './lib/zodMessages.js'; // friendly validation messages, applied to every Zod schema
 import env from './config/env.js';
 import { requireAuth, adminOnly } from './middleware/auth.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';

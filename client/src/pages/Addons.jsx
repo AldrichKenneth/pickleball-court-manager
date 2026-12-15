@@ -6,7 +6,8 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { get, post, put, del } from '@/api/client';
-import { Badge, Button, EmptyState, Field, Modal, PageHeader, inputClass, peso } from '@/components/ui';
+import { Badge, Button, EmptyState, ErrorState, Field, Loading, Modal, PageHeader, inputClass, peso } from '@/components/ui';
+import { errorText, useToast } from '@/components/Toast';
 
 const schema = z.object({
   name: z.string().trim().min(1, 'Enter a name.'),
@@ -15,6 +16,7 @@ const schema = z.object({
 
 function AddonForm({ item, onDone }) {
   const qc = useQueryClient();
+  const toast = useToast();
   const [serverError, setServerError] = useState('');
   const {
     register,
@@ -27,11 +29,12 @@ function AddonForm({ item, onDone }) {
 
   const save = useMutation({
     mutationFn: (v) => (item ? put(`/addons/${item._id}`, { ...v, isActive: item.isActive }) : post('/addons', { ...v, isActive: true })),
-    onSuccess: () => {
+    onSuccess: (saved) => {
       qc.invalidateQueries({ queryKey: ['addons'] });
+      toast.success(`${saved?.name ?? 'Add-on'} saved.`);
       onDone();
     },
-    onError: (err) => setServerError(err.status === 409 ? 'An add-on with that name already exists.' : err.message),
+    onError: (err) => setServerError(err.status === 409 ? 'An add-on with that name already exists.' : errorText(err)),
   });
 
   return (
@@ -57,15 +60,26 @@ function AddonForm({ item, onDone }) {
 
 export default function Addons() {
   const qc = useQueryClient();
+  const toast = useToast();
   const [editing, setEditing] = useState(null); // {} = new
   const { data, isLoading, error } = useQuery({ queryKey: ['addons', 'all'], queryFn: () => get('/addons') });
 
   const refresh = () => qc.invalidateQueries({ queryKey: ['addons'] });
-  const remove = useMutation({ mutationFn: (id) => del(`/addons/${id}`), onSuccess: refresh, onError: (e) => window.alert(e.message) });
+  const remove = useMutation({
+    mutationFn: (id) => del(`/addons/${id}`),
+    onSuccess: () => {
+      refresh();
+      toast.success('Add-on turned off. Old bookings keep it.');
+    },
+    onError: (e) => toast.error(errorText(e)),
+  });
   const restore = useMutation({
     mutationFn: (i) => put(`/addons/${i._id}`, { name: i.name, unitPrice: i.unitPrice, isActive: true }),
-    onSuccess: refresh,
-    onError: (e) => window.alert(e.message),
+    onSuccess: () => {
+      refresh();
+      toast.success('Add-on turned back on.');
+    },
+    onError: (e) => toast.error(errorText(e)),
   });
 
   const items = data?.items ?? [];
@@ -76,8 +90,8 @@ export default function Addons() {
         Optional extras such as paddle or ball rental. If your venue has none, leave this empty and add-ons stay hidden when booking.
       </p>
 
-      {isLoading && <p className="text-sm text-slate-500">Loading…</p>}
-      {error && <p className="text-sm text-red-600">{error.message}</p>}
+      {isLoading && <Loading />}
+      {error && <ErrorState error={error} />}
       {!isLoading && !error && items.length === 0 && <EmptyState>No add-ons yet. Add paddle or ball rental if you offer them.</EmptyState>}
 
       {items.length > 0 && (

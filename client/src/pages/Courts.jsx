@@ -9,7 +9,8 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { get, post, put, del } from '@/api/client';
-import { Badge, Button, EmptyState, Field, Modal, PageHeader, inputClass, peso } from '@/components/ui';
+import { Badge, Button, EmptyState, ErrorState, Field, Loading, Modal, PageHeader, inputClass, peso } from '@/components/ui';
+import { errorText, useToast } from '@/components/Toast';
 
 const pesos = z.coerce.number({ error: 'Enter an amount.' }).int('Use whole pesos.').min(0, 'Cannot be negative.');
 const schema = z.object({
@@ -25,6 +26,7 @@ const blank = { name: '', type: 'outdoor', status: 'active', offPeakRate: 300, p
 
 function CourtForm({ court, onDone }) {
   const qc = useQueryClient();
+  const toast = useToast();
   const [serverError, setServerError] = useState('');
   const {
     register,
@@ -34,11 +36,12 @@ function CourtForm({ court, onDone }) {
 
   const save = useMutation({
     mutationFn: (values) => (court ? put(`/courts/${court._id}`, values) : post('/courts', values)),
-    onSuccess: () => {
+    onSuccess: (saved) => {
       qc.invalidateQueries({ queryKey: ['courts'] });
+      toast.success(`${saved?.name ?? 'Court'} saved.`);
       onDone();
     },
-    onError: (err) => setServerError(err.message),
+    onError: (err) => setServerError(errorText(err)),
   });
 
   return (
@@ -84,13 +87,17 @@ function CourtForm({ court, onDone }) {
 
 export default function Courts() {
   const qc = useQueryClient();
+  const toast = useToast();
   const [editing, setEditing] = useState(null); // null = closed, {} = new, court = edit
   const { data, isLoading, error } = useQuery({ queryKey: ['courts'], queryFn: () => get('/courts') });
 
   const remove = useMutation({
     mutationFn: (id) => del(`/courts/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['courts'] }),
-    onError: (err) => window.alert(err.message), // e.g. 409: court has reservations
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['courts'] });
+      toast.success('Court removed.');
+    },
+    onError: (err) => toast.error(errorText(err)), // e.g. 409: court has reservations
   });
 
   const courts = data?.items ?? [];
@@ -98,8 +105,8 @@ export default function Courts() {
   return (
     <div>
       <PageHeader title="Courts" action={<Button onClick={() => setEditing({})}>Add court</Button>} />
-      {isLoading && <p className="text-sm text-slate-500">Loading…</p>}
-      {error && <p className="text-sm text-red-600">{error.message}</p>}
+      {isLoading && <Loading />}
+      {error && <ErrorState error={error} />}
       {!isLoading && courts.length === 0 && <EmptyState>No courts yet. Add your first court.</EmptyState>}
       {courts.length > 0 && (
         <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">

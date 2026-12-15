@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { get } from '@/api/client';
 import { PaymentBadge, StatusBadge } from '@/components/reservationBits';
-import { Button, EmptyState, PageHeader, Pagination, hourLabel, inputClass, peso } from '@/components/ui';
+import { Button, EmptyState, ErrorState, Loading, PageHeader, Pagination, hourLabel, inputClass, peso } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
 
 const LIMIT = 15;
@@ -101,8 +101,8 @@ export default function Reservations() {
         )}
       </div>
 
-      {isLoading && <p className="text-sm text-slate-500">Loading…</p>}
-      {error && <p className="text-sm text-red-600">{error.message}</p>}
+      {isLoading && <Loading />}
+      {error && <ErrorState error={error} />}
       {!isLoading && !error && items.length === 0 && (
         <EmptyState>{filtered ? 'No reservations match these filters.' : 'No reservations yet. Book a court from the Schedule page.'}</EmptyState>
       )}

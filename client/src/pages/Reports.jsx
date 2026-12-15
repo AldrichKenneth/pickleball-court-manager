@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { get } from '@/api/client';
 import { ChartTable, RevenueChart, UtilizationRows } from '@/components/charts';
-import { Badge, EmptyState, PageHeader, hourLabel, inputClass, peso } from '@/components/ui';
+import { Badge, EmptyState, ErrorState, Loading, PageHeader, hourLabel, inputClass, peso } from '@/components/ui';
 import { addDays, firstOfMonth, formatDate, formatDay, formatMonth, formatShort, manilaToday } from '@/lib/dates';
 
 const TABS = [
@@ -83,8 +83,8 @@ function RevenueTab({ range }) {
     placeholderData: keepPreviousData,
     retry: false,
   });
-  if (error) return <p className="text-sm text-red-600" role="alert">{error.message}</p>;
-  if (!data) return <p className="text-sm text-slate-500">Loading…</p>;
+  if (error) return <ErrorState error={error} />;
+  if (!data) return <Loading />;
 
   const month = data.groupBy === 'month';
   const rows = data.series.map((b) => ({
@@ -133,8 +133,8 @@ function UtilizationTab({ range }) {
     placeholderData: keepPreviousData,
     retry: false,
   });
-  if (error) return <p className="text-sm text-red-600" role="alert">{error.message}</p>;
-  if (!data) return <p className="text-sm text-slate-500">Loading…</p>;
+  if (error) return <ErrorState error={error} />;
+  if (!data) return <Loading />;
 
   return (
     <div className={isFetching ? 'opacity-60 transition-opacity' : 'transition-opacity'} data-testid="utilization-tab">
@@ -203,8 +203,8 @@ function UnpaidTab() {
     queryFn: () => get('/reports/unpaid', { date: today }),
     retry: false,
   });
-  if (error) return <p className="text-sm text-red-600" role="alert">{error.message}</p>;
-  if (!data) return <p className="text-sm text-slate-500">Loading…</p>;
+  if (error) return <ErrorState error={error} />;
+  if (!data) return <Loading />;
 
   return (
     <div data-testid="unpaid-tab">

@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { get } from '@/api/client';
 import { ChartTable, RevenueChart, UtilizationRows } from '@/components/charts';
 import { PaymentBadge, StatusBadge } from '@/components/reservationBits';
-import { Badge, Button, EmptyState, PageHeader, hourLabel, peso } from '@/components/ui';
+import { Badge, Button, EmptyState, ErrorState, Loading, PageHeader, hourLabel, peso } from '@/components/ui';
 import { addDays, formatDate, formatDay, manilaToday } from '@/lib/dates';
 
 function Stat({ label, value, note, tone = 'default', testId }) {
@@ -69,7 +69,11 @@ export default function Dashboard() {
       />
       <p className="-mt-4 mb-6 text-sm text-slate-500">{formatDate(today)}</p>
 
-      {summary.error && <p className="mb-4 text-sm text-red-600">{summary.error.message}</p>}
+      {summary.error && (
+        <div className="mb-4">
+          <ErrorState error={summary.error} />
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
@@ -154,7 +158,7 @@ export default function Dashboard() {
               </table>
             </div>
           )}
-          {!s && !summary.error && <p className="text-sm text-slate-500">Loading…</p>}
+          {!s && !summary.error && <Loading />}
         </Card>
       </div>
 
@@ -164,7 +168,7 @@ export default function Dashboard() {
           title="Revenue, last 7 days"
           action={week.data && <span className="text-sm font-semibold">{peso(week.data.total)}</span>}
         >
-          {week.error && <p className="text-sm text-red-600">{week.error.message}</p>}
+          {week.error && <ErrorState error={week.error} />}
           {week.data && (
             <>
               <RevenueChart rows={bars} highlightLast height={200} ariaLabel={`Money collected per day for the last 7 days, ${peso(week.data.total)} in total`} />
@@ -179,11 +183,11 @@ export default function Dashboard() {
               />
             </>
           )}
-          {!week.data && !week.error && <p className="text-sm text-slate-500">Loading…</p>}
+          {!week.data && !week.error && <Loading />}
         </Card>
 
         <Card testId="util-card" title="Court utilization today">
-          {util.error && <p className="text-sm text-red-600">{util.error.message}</p>}
+          {util.error && <ErrorState error={util.error} />}
           {util.data && (
             <>
               <UtilizationRows courts={util.data.courts} />
@@ -192,7 +196,7 @@ export default function Dashboard() {
               </p>
             </>
           )}
-          {!util.data && !util.error && <p className="text-sm text-slate-500">Loading…</p>}
+          {!util.data && !util.error && <Loading />}
         </Card>
 
         <Card
@@ -225,7 +229,7 @@ export default function Dashboard() {
               ))}
             </ul>
           )}
-          {!s && !summary.error && <p className="text-sm text-slate-500">Loading…</p>}
+          {!s && !summary.error && <Loading />}
         </Card>
       </div>
     </div>

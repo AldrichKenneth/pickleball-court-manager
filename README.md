@@ -3,22 +3,22 @@
 Admin and staff web app for booking pickleball courts by the hour, recording payments and seeing daily revenue.
 MERN stack: MongoDB (local), Express 5, React 19 (Vite), Node.js. Plain JavaScript.
 
-## What is in this starter
+## What is in the app
 
 | Area | State |
 |---|---|
-| Database models | All 7 collections, including the unique partial index that prevents double-booking |
-| Login | HttpOnly cookie (also accepts a Bearer token for API clients), admin and staff roles |
-| API (working) | `/api/auth`, `/users` (admin), `/courts`, `/customers` (incl. `/customers/walk-in`), `/settings`, `/addons`, `/schedule`, `/availability` (incl. `/availability/walk-in`), `/reservations` (list, create, details, edit, cancel, status, payments) |
-| API (placeholders, return 501) | `/dashboard`, `/reports`, and the stretch routes `/reservations/:id/reschedule` and `/receipt` |
-| Reservation lifecycle | `server/src/services/reservationService.js`: payments (add, void), cancel, completed / no-show / reopen, edit notes and add-ons, list with filters |
-| Booking guard | `server/src/services/slotService.js`: insert slots, roll back on conflict, discard on failed create, release on cancel |
-| Booking service | `server/src/services/bookingService.js`: window rules, per-hour pricing, deposit, `PB-YYYYMMDD-NNN` code |
-| Schedule | `server/src/services/scheduleService.js`: builds the court-by-hour grid, free ranges, walk-in court choice |
-| Frontend | Login, app shell with role-aware sidebar, Courts, Customers (with detail page), Settings, Add-ons, Reservations (list and details), and the **Schedule grid with the New reservation drawer and Walk-in button**; placeholders for Dashboard, Reports and Users |
-| Tests | Logic, auth and API tests (run now); database tests for the booking guard (run on your machine) |
+| Login | HttpOnly cookie (also accepts a Bearer token for API clients), admin and staff roles. Anyone can change their own password from the menu. |
+| Booking | Schedule grid (hour by hour, per court), New reservation drawer, Walk-in button. Double-booking is impossible: a unique partial index on slots rejects it. |
+| Reservations | List with filters, details page, payments (add and void), cancel, completed, no-show, reopen, add-ons, notes |
+| Customers and catalog | Customers (soft delete, history page), Courts (rates, maintenance), Add-ons (optional rentals), Settings (open hours, peak hours) |
+| Dashboard and Reports | Today at a glance, revenue (money collected), court utilization, unpaid balances and refunds due |
+| Users (admin) | Add staff, change name or role, reset a forgotten password, switch accounts off (logs them out at once) |
+| Phone and tablet | Sidebar becomes a menu button below 1024px wide; tables scroll inside their card; Users become cards on phones |
+| Feedback | Toast messages for results, plain-English field errors, loading placeholders, "Try again" when a page fails to load |
+| Still placeholders (stretch) | `POST` to `/reservations/:id/reschedule` and `/receipt` return 501. Planned: printable receipt, reschedule, CSV export |
 
-Everything else follows `Pickleball_Court_Manager_Project_Plan.docx` (the 5-day plan, full schema and API list).
+The full plan (schema, API list, screens) is in `Pickleball_Court_Manager_Project_Plan.docx`.
+The API collection for Bruno, Insomnia, Thunder Client or Postman is in `docs/` (see section 5).
 
 ## 1. Install the tools (Windows)
 
@@ -83,12 +83,15 @@ server/
     services/     business rules shared by routes (slotService.js now; bookingService, paymentService later)
     middleware/   auth (cookie or Bearer), role guard, Zod validation, error handler
     lib/          dates (Manila time), pricing, error helpers, shared Zod schemas
-    scripts/      seed.js
-  tests/          vitest tests
+    scripts/      seed.js (+ demoData.js), backup.js
+  tests/          vitest tests (*.db.test.js need a database and run with npm run test:db)
+docs/             API collection (Postman format) and environment file
+backups/          created by npm run backup (git-ignored)
 client/
   src/
-    pages/        Login, Courts (reference), Placeholder
-    components/   Layout (sidebar and route guards), ui.jsx (Button, Field, Modal ...)
+    pages/        one file per screen (Dashboard, Schedule, Reservations, Reports, Users ...)
+    components/   Layout (menu, route guards, change password), ui.jsx (Button, Field, Modal, Loading ...),
+                  Toast.jsx (messages), charts.jsx, BookingDrawer, ReservationView
     context/      AuthContext
     api/          fetch wrapper
 ```
@@ -130,18 +133,45 @@ client/
 
 ```
 cd server
-npm test          # logic, auth, validation, booking and report-rule tests; no database needed
-npm run test:db   # booking guard, reservation flow and report totals against a temporary MongoDB
+npm test          # logic, auth, validation, booking, report and user rules; no database needed
+npm run test:db   # booking guard, reservations, reports, users, demo data and the API collection, against a temporary MongoDB
 ```
 
 `test:db` downloads a MongoDB binary the first time (needs internet once) and runs it in memory, so it never
 touches your real data. These database tests were written but could not be run where this starter was built,
 so run them as soon as you copy the Day 2 files; if one fails, send me the output before building on it.
-`booking.db.test.js`, `reservations.db.test.js` and `lifecycle.db.test.js` passed on your machine; `reports.db.test.js` (new, Day 4) has not been run yet.
+`booking.db.test.js`, `reservations.db.test.js` and `lifecycle.db.test.js` passed on your machine; `reports.db.test.js` (Day 4) passed too. The Day 5 database tests (`users.db.test.js`, `demo.db.test.js`, `collection.db.test.js`) have not been run yet.
 
-For endpoint testing, create a Bruno (or Postman) collection with an environment variable `baseUrl =
-http://localhost:5000/api`. Log in once; the cookie is kept automatically. Alternatively copy the `token` from the
-login response and send it as `Authorization: Bearer <token>`.
+### Endpoint testing: the API collection
+
+`docs/pickleball-manager.postman_collection.json` has every endpoint (43 requests) with example bodies. Import it, plus
+`docs/pickleball-manager.postman_environment.json`, into Bruno, Insomnia, Thunder Client or Postman (File, then Import).
+Run **Auth, Log in** first; the cookie is kept automatically and the token is also stored for Bearer use. In Postman,
+create requests save the new `_id` into the environment so the next request works; in other tools copy the `_id` from the
+response into the environment variables (`customerId`, `courtId`, `reservationId` ...).
+`collection.db.test.js` checks that every request in the collection still hits a real route, so update the collection
+when you add an endpoint.
+
+### Try the app with a realistic week of data
+
+```
+cd server
+npm run seed:demo
+```
+
+Adds 8 customers, the two add-ons and about 65 reservations from 7 days ago to 3 days ahead: completed, no-show,
+cancelled (with a refund still due and one already refunded), partial and unpaid balances, evening peaks, GCash and cash.
+It **only runs on an empty database** (it never mixes with real bookings). To keep your real data safe, try it in a
+separate database. In PowerShell:
+
+```
+$env:MONGODB_URI="mongodb://127.0.0.1:27017/pickleball_demo"
+npm run seed
+npm run seed:demo
+npm run dev
+```
+
+Close that terminal (or run `Remove-Item Env:MONGODB_URI`) to go back to your real database.
 
 ## 6. Optional: shadcn/ui
 
@@ -152,11 +182,22 @@ then `npx shadcn@latest add button input dialog table`. Swap components page by 
 ## 7. Backups
 
 ```
-mongodump --db pickleball_manager --out backups\2026-12-20
-mongorestore --db pickleball_manager --drop backups\2026-12-20\pickleball_manager
+cd server
+npm run backup
 ```
 
-Take one before big changes. Add `backups/` to `.gitignore` (already done).
+Saves the whole database into `backups/<database>-<date>_<time>/` at the project root (Manila time), and prints the
+command to restore it. This needs **MongoDB Database Tools** (`mongodump`): download the Windows installer from
+https://www.mongodb.com/try/download/database-tools, install it, then open a new terminal. `backups/` is in
+`.gitignore`, so customer data never goes to GitHub.
+
+To restore (this replaces the current data with the backup):
+
+```
+mongorestore --drop --nsInclude="pickleball_manager.*" "C:\PROJECTS\pickleball-manager\backups\pickleball_manager-2026-12-20_1800"
+```
+
+Take one before big changes and copy the `backups` folder to a USB drive or cloud storage now and then.
 
 ## 8. Troubleshooting
 
@@ -167,6 +208,10 @@ Take one before big changes. Add `backups/` to `.gitignore` (already done).
 | Login works in Bruno but not in the browser | Use http://localhost:5173, not port 5000, so the proxy and cookie apply |
 | Port already in use | Change `PORT` in `.env` and the proxy target in `client/vite.config.js` |
 | `E11000 duplicate key` on seed | Harmless; the record already exists |
+| `mongodump was not found` | Install MongoDB Database Tools (section 7), then open a new terminal |
+| `seed:demo` says the database already has reservations | By design. Use a separate database (section 5) |
+| A staff member cannot log in | Admin, Users page: check they are not switched off, then Reset password |
+| Forgot the admin password and no other admin exists | In `server/.env` set `SEED_ADMIN_USERNAME` to a new name and run `npm run seed` to create a fresh admin |
 
 ## 9. Later: transactions
 

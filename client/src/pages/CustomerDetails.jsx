@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
 import { get } from '@/api/client';
 import { PaymentBadge, StatusBadge } from '@/components/reservationBits';
-import { EmptyState, PageHeader, hourLabel, peso } from '@/components/ui';
+import { EmptyState, ErrorState, Loading, PageHeader, hourLabel, peso } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
 
 const Stat = ({ label, value }) => (
@@ -19,8 +19,8 @@ export default function CustomerDetails() {
   const { data: customer, error } = useQuery({ queryKey: ['customer', id], queryFn: () => get(`/customers/${id}`) });
   const { data: history, isLoading } = useQuery({ queryKey: ['customer-reservations', id], queryFn: () => get(`/customers/${id}/reservations`) });
 
-  if (error) return <p className="text-sm text-red-600">{error.message}</p>;
-  if (!customer) return <p className="text-sm text-slate-500">Loading…</p>;
+  if (error) return <ErrorState error={error} />;
+  if (!customer) return <Loading />;
 
   const items = history?.items ?? [];
   const counted = items.filter((r) => r.status !== 'cancelled');
@@ -47,7 +47,7 @@ export default function CustomerDetails() {
       </div>
 
       <h2 className="mb-2 text-sm font-semibold">Booking history</h2>
-      {isLoading && <p className="text-sm text-slate-500">Loading…</p>}
+      {isLoading && <Loading />}
       {!isLoading && items.length === 0 && <EmptyState>No bookings yet.</EmptyState>}
       {items.length > 0 && (
         <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">

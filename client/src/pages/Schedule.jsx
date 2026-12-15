@@ -5,7 +5,8 @@ import { useSearchParams } from 'react-router';
 import { get } from '@/api/client';
 import BookingDrawer from '@/components/BookingDrawer';
 import ReservationPanel from '@/components/ReservationPanel';
-import { Button, EmptyState, PageHeader, hourLabel, peso } from '@/components/ui';
+import { errorText, useToast } from '@/components/Toast';
+import { Button, EmptyState, ErrorState, Loading, PageHeader, hourLabel, peso } from '@/components/ui';
 import { addDays, formatDate, isValidDate } from '@/lib/dates';
 
 // Colours follow the approved mockup: fill, left accent, text.
@@ -121,7 +122,7 @@ export default function Schedule() {
 
   const [drawer, setDrawer] = useState(null); // { key, initial }
   const [openId, setOpenId] = useState(null);
-  const [notice, setNotice] = useState(null); // { tone, text }
+  const toast = useToast();
 
   const { data: day, isLoading, error } = useQuery({
     queryKey: ['schedule', date ?? 'today'],
@@ -132,14 +133,7 @@ export default function Schedule() {
   const shownDate = day?.date ?? date;
   const go = (d) => setParams(d ? { date: d } : {}, { replace: true });
 
-  useEffect(() => {
-    if (!notice) return undefined;
-    const t = setTimeout(() => setNotice(null), 6000);
-    return () => clearTimeout(t);
-  }, [notice]);
-
   const openDrawer = (initial) => {
-    setNotice(null);
     setDrawer({ key: Date.now(), initial });
   };
 
@@ -147,7 +141,7 @@ export default function Schedule() {
     mutationFn: () => get('/availability/walk-in'),
     onSuccess: (w) =>
       openDrawer({ customer: w.customer, court: w.court._id, date: w.date, startHour: w.startHour, endHour: w.endHour }),
-    onError: (err) => setNotice({ tone: 'error', text: err.message }),
+    onError: (err) => toast.error(errorText(err)),
   });
 
   // The dashboard's "+ New reservation" links here with ?book=1: open the drawer once, then drop the flag.
@@ -209,17 +203,8 @@ export default function Schedule() {
         {day && <span className="ml-auto text-sm text-slate-500">{day.settings.venueName}</span>}
       </div>
 
-      {notice && (
-        <p
-          role={notice.tone === 'error' ? 'alert' : 'status'}
-          className={`mb-4 rounded-md p-3 text-sm ${notice.tone === 'error' ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-800'}`}
-        >
-          {notice.text}
-        </p>
-      )}
-
-      {isLoading && <p className="text-sm text-slate-500">Loading…</p>}
-      {error && <p className="text-sm text-red-600">{error.message}</p>}
+      {isLoading && <Loading />}
+      {error && <ErrorState error={error} />}
 
       {day && day.courts.length === 0 && <EmptyState>No courts yet. An admin can add courts on the Courts page.</EmptyState>}
 
@@ -306,7 +291,7 @@ export default function Schedule() {
           onBooked={(r) => {
             setDrawer(null);
             go(r.date === day.now.date ? null : r.date);
-            setNotice({ tone: 'ok', text: `Booked ${r.reservationCode}.` });
+            toast.success(`Booked ${r.reservationCode}.`);
           }}
         />
       )}

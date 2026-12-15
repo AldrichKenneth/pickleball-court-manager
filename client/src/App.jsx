@@ -11,7 +11,7 @@ import CustomerDetails from '@/pages/CustomerDetails';
 import Addons from '@/pages/Addons';
 import Dashboard from '@/pages/Dashboard';
 import Reports from '@/pages/Reports';
-import Placeholder from '@/pages/Placeholder';
+import Users from '@/pages/Users';
 
 export default function App() {
   return (
@@ -38,7 +38,7 @@ export default function App() {
             <Route path="courts" element={<Courts />} />
             <Route path="addons" element={<Addons />} />
             <Route path="settings" element={<Settings />} />
-            <Route path="users" element={<Placeholder title="Users" day={5} />} />
+            <Route path="users" element={<Users />} />
           </Route>
         </Route>
 

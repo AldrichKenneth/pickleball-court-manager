@@ -5,7 +5,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { del, get, patch, post, put } from '@/api/client';
 import { PaymentBadge, RESERVATION_KEYS, StatusBadge } from '@/components/reservationBits';
-import { Button, Field, Modal, hourLabel, inputClass, peso } from '@/components/ui';
+import { Button, ErrorState, Field, Loading, Modal, hourLabel, inputClass, peso } from '@/components/ui';
+import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { formatDate } from '@/lib/dates';
 
@@ -143,6 +144,7 @@ export default function ReservationView({ id }) {
   const { user } = useAuth();
   const [modal, setModal] = useState(null); // 'pay' | 'cancel' | 'addons' | { void: payment }
   const [notes, setNotes] = useState(null); // null = untouched
+  const toast = useToast();
   const [actionError, setActionError] = useState('');
 
   const { data: r, isLoading, error } = useQuery({ queryKey: ['reservation', id], queryFn: () => get(`/reservations/${id}`) });
@@ -151,8 +153,9 @@ export default function ReservationView({ id }) {
   useEffect(() => setNotes(null), [id]);
 
   const act = useMutation({
-    mutationFn: (fn) => fn(),
-    onSuccess: (data) => {
+    mutationFn: ({ fn }) => fn(),
+    onSuccess: (data, { done }) => {
+      if (done) toast.success(done);
       setActionError('');
       setModal(null);
       setNotes(null);
@@ -161,17 +164,17 @@ export default function ReservationView({ id }) {
     },
     onError: (err) => setActionError(err.errors?.length ? err.errors.map((e) => e.message).join(' ') : err.message),
   });
-  const run = (fn) => {
+  const run = (fn, done) => {
     setActionError('');
-    act.mutate(fn);
+    act.mutate({ fn, done });
   };
   const closeModal = () => {
     setModal(null);
     setActionError('');
   };
 
-  if (isLoading) return <p className="text-sm text-slate-500">Loading…</p>;
-  if (error) return <p className="text-sm text-red-600">{error.message}</p>;
+  if (isLoading) return <Loading />;
+  if (error) return <ErrorState error={error} />;
   if (!r) return null;
 
   const base = `/reservations/${id}`;
@@ -299,7 +302,7 @@ export default function ReservationView({ id }) {
         />
         {notesDirty && (
           <div className="mt-2 flex justify-end">
-            <Button disabled={act.isPending} onClick={() => run(() => put(base, { notes: notes.trim() }))}>
+            <Button disabled={act.isPending} onClick={() => run(() => put(base, { notes: notes.trim() }), 'Notes saved.')}>
               Save notes
             </Button>
           </div>
@@ -312,10 +315,10 @@ export default function ReservationView({ id }) {
         {live && r.balance > 0 && <Button onClick={() => setModal('pay')}>Add payment</Button>}
         {r.status === 'reserved' && (
           <>
-            <Button variant="secondary" disabled={!r.started || act.isPending} onClick={() => run(() => patch(`${base}/status`, { status: 'completed' }))}>
+            <Button variant="secondary" disabled={!r.started || act.isPending} onClick={() => run(() => patch(`${base}/status`, { status: 'completed' }), 'Marked completed.')}>
               Mark completed
             </Button>
-            <Button variant="secondary" disabled={!r.started || act.isPending} onClick={() => run(() => patch(`${base}/status`, { status: 'no_show' }))}>
+            <Button variant="secondary" disabled={!r.started || act.isPending} onClick={() => run(() => patch(`${base}/status`, { status: 'no_show' }), 'Marked no-show.')}>
               Mark no-show
             </Button>
             <Button variant="ghost" className="text-red-700 hover:bg-red-50" onClick={() => setModal('cancel')}>
@@ -324,7 +327,7 @@ export default function ReservationView({ id }) {
           </>
         )}
         {(r.status === 'completed' || r.status === 'no_show') && (
-          <Button variant="secondary" disabled={act.isPending} onClick={() => run(() => patch(`${base}/status`, { status: 'reserved' }))}>
+          <Button variant="secondary" disabled={act.isPending} onClick={() => run(() => patch(`${base}/status`, { status: 'reserved' }), 'Reopened as reserved.')}>
             Reopen
           </Button>
         )}
@@ -342,7 +345,7 @@ export default function ReservationView({ id }) {
           pending={act.isPending}
           error={actionError}
           onClose={closeModal}
-          onSubmit={(body) => run(() => post(`${base}/payments`, body))}
+          onSubmit={(body) => run(() => post(`${base}/payments`, body), `Payment of ${peso(body.amount)} added.`)}
         />
       )}
       {modal === 'cancel' && (
@@ -354,7 +357,7 @@ export default function ReservationView({ id }) {
           pending={act.isPending}
           error={actionError}
           onClose={closeModal}
-          onConfirm={(reason) => run(() => patch(`${base}/cancel`, { reason }))}
+          onConfirm={(reason) => run(() => patch(`${base}/cancel`, { reason }), 'Reservation cancelled. The hours are free again.')}
         />
       )}
       {modal?.void && (
@@ -366,7 +369,7 @@ export default function ReservationView({ id }) {
           pending={act.isPending}
           error={actionError}
           onClose={closeModal}
-          onConfirm={(reason) => run(() => del(`${base}/payments/${modal.void._id}`, { reason }))}
+          onConfirm={(reason) => run(() => del(`${base}/payments/${modal.void._id}`, { reason }), 'Payment voided.')}
         />
       )}
       {modal === 'addons' && (
@@ -376,7 +379,7 @@ export default function ReservationView({ id }) {
           pending={act.isPending}
           error={actionError}
           onClose={closeModal}
-          onSave={(addOns) => run(() => put(base, { addOns }))}
+          onSave={(addOns) => run(() => put(base, { addOns }), 'Add-ons updated.')}
         />
       )}
     </div>

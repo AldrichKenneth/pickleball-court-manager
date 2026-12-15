@@ -1,6 +1,7 @@
 // Tiny shared building blocks styled with Tailwind. You can swap these for shadcn/ui components later
 // (run `npx shadcn@latest init` in this folder) without touching the pages much.
 import { useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
 
 const buttonStyles = {
@@ -67,9 +68,43 @@ export function Modal({ title, onClose, children }) {
 
 export function PageHeader({ title, action }) {
   return (
-    <div className="mb-6 flex items-center justify-between">
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-2xl font-semibold">{title}</h1>
       {action}
+    </div>
+  );
+}
+
+// Placeholder lines while a page loads. Looks like content is on its way, and is announced to screen readers.
+export function Loading({ rows = 3, label = 'Loading…' }) {
+  return (
+    <div role="status" aria-label={label} className="space-y-3" data-testid="loading">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="h-10 animate-pulse rounded-md bg-slate-200/70" style={{ opacity: 1 - i * 0.15 }} />
+      ))}
+      <span className="sr-only">{label}</span>
+    </div>
+  );
+}
+
+// A failed load. Network and server errors get a "Try again" button that re-runs every query that failed;
+// a 400 (the person's own input, such as a date range that is too long) just shows the message.
+export function ErrorState({ error }) {
+  const qc = useQueryClient();
+  const retryable = !error?.status || error.status >= 500;
+  return (
+    <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800" data-testid="error-state">
+      {retryable && <p className="font-medium">We could not load this.</p>}
+      <p className={retryable ? 'mt-1' : ''}>{error?.message || 'Please check your connection and try again.'}</p>
+      {retryable && (
+        <button
+          type="button"
+          onClick={() => qc.refetchQueries({ predicate: (q) => q.state.status === 'error' })}
+          className="mt-3 rounded-md border border-red-300 bg-white px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-100"
+        >
+          Try again
+        </button>
+      )}
     </div>
   );
 }

@@ -6,7 +6,8 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { get, put } from '@/api/client';
-import { Button, Field, PageHeader, hourLabel, inputClass } from '@/components/ui';
+import { errorText, useToast } from '@/components/Toast';
+import { Button, ErrorState, Field, Loading, PageHeader, hourLabel, inputClass } from '@/components/ui';
 
 const hour = (max) =>
   z.coerce.number({ error: 'Enter an hour.' }).int('Use a whole number.').min(0, 'Use 0 to ' + max).max(max, 'Use 0 to ' + max);
@@ -24,8 +25,8 @@ const schema = z
 
 export default function Settings() {
   const qc = useQueryClient();
+  const toast = useToast();
   const [serverError, setServerError] = useState('');
-  const [saved, setSaved] = useState(false);
 
   const { data, isLoading, error } = useQuery({ queryKey: ['settings'], queryFn: () => get('/settings') });
 
@@ -50,29 +51,24 @@ export default function Settings() {
     onSuccess: (updated) => {
       qc.setQueryData(['settings'], updated);
       setServerError('');
-      setSaved(true);
-      setTimeout(() => setSaved(false), 3000);
+      toast.success('Settings saved.');
     },
-    onError: (err) => {
-      setSaved(false);
-      setServerError(err.message);
-    },
+    onError: (err) => setServerError(errorText(err)),
   });
 
   // Live summary under the form, so the numbers are easy to sanity-check.
   const [open, close, pStart, pEnd] = watch(['openHour', 'closeHour', 'peakStartHour', 'peakEndHour']).map(Number);
   const valid = [open, close, pStart, pEnd].every(Number.isInteger) && open < close && pStart < pEnd;
 
-  if (isLoading) return <p className="text-sm text-slate-500">Loading…</p>;
-  if (error) return <p className="text-sm text-red-600">{error.message}</p>;
+  if (isLoading) return <Loading />;
+  if (error) return <ErrorState error={error} />;
 
   return (
     <div className="max-w-xl">
       <PageHeader title="Settings" />
       <form
         onSubmit={handleSubmit((v) => {
-          setSaved(false);
-          setServerError('');
+              setServerError('');
           save.mutate(v);
         })}
         className="space-y-6 rounded-xl border border-slate-200 bg-white p-6"
@@ -115,7 +111,6 @@ export default function Settings() {
         )}
 
         {serverError && <p className="rounded-md bg-red-50 p-2 text-sm text-red-700">{serverError}</p>}
-        {saved && <p className="rounded-md bg-green-50 p-2 text-sm text-green-800">Settings saved.</p>}
 
         <Button type="submit" disabled={save.isPending || !isDirty}>
           {save.isPending ? 'Saving…' : 'Save settings'}

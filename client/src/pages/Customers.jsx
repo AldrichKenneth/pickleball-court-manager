@@ -6,7 +6,8 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link } from 'react-router';
 import { get, post, put, del } from '@/api/client';
-import { Button, EmptyState, Field, Modal, PageHeader, Pagination, inputClass } from '@/components/ui';
+import { Button, EmptyState, ErrorState, Field, Loading, Modal, PageHeader, Pagination, inputClass } from '@/components/ui';
+import { errorText, useToast } from '@/components/Toast';
 
 const LIMIT = 10;
 
@@ -22,6 +23,7 @@ const blank = { fullName: '', contactNumber: '', email: '', notes: '' };
 // onDone(saved) receives the saved customer, or nothing when cancelled. The booking drawer reuses this form.
 export function CustomerForm({ customer, onDone }) {
   const qc = useQueryClient();
+  const toast = useToast();
   const [serverError, setServerError] = useState('');
   const {
     register,
@@ -38,9 +40,10 @@ export function CustomerForm({ customer, onDone }) {
     mutationFn: (values) => (customer ? put(`/customers/${customer._id}`, values) : post('/customers', values)),
     onSuccess: (saved) => {
       qc.invalidateQueries({ queryKey: ['customers'] });
+      toast.success(`${saved?.fullName ?? 'Customer'} saved.`);
       onDone(saved);
     },
-    onError: (err) => setServerError(err.message),
+    onError: (err) => setServerError(errorText(err)),
   });
 
   return (
@@ -72,6 +75,7 @@ export function CustomerForm({ customer, onDone }) {
 
 export default function Customers() {
   const qc = useQueryClient();
+  const toast = useToast();
   const [editing, setEditing] = useState(null); // null = closed, {} = new, customer = edit
   const [searchText, setSearchText] = useState('');
   const [search, setSearch] = useState(''); // debounced copy that actually queries the API
@@ -94,8 +98,11 @@ export default function Customers() {
 
   const remove = useMutation({
     mutationFn: (id) => del(`/customers/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['customers'] }),
-    onError: (err) => window.alert(err.message),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['customers'] });
+      toast.success('Customer removed. Their past bookings are kept.');
+    },
+    onError: (err) => toast.error(errorText(err)),
   });
 
   const items = data?.items ?? [];
@@ -118,8 +125,8 @@ export default function Customers() {
         aria-label="Search customers"
       />
 
-      {isLoading && <p className="text-sm text-slate-500">Loading…</p>}
-      {error && <p className="text-sm text-red-600">{error.message}</p>}
+      {isLoading && <Loading />}
+      {error && <ErrorState error={error} />}
 
       {!isLoading && !error && items.length === 0 && (
         <EmptyState>

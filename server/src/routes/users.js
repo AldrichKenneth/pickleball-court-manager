@@ -8,25 +8,34 @@ import { notFound, badRequest } from '../lib/errors.js';
 
 const router = Router(); // mounted behind requireAuth + adminOnly
 
-const createBody = z.object({
+const password = z.string().min(8, 'Use at least 8 characters.').max(72, 'Use at most 72 characters.'); // bcrypt only reads 72 bytes
+const createBody = z.strictObject({
   name: z.string().trim().min(1, 'Enter a name.'),
-  username: z.string().trim().min(3, 'At least 3 characters.').toLowerCase(),
-  password: z.string().min(8, 'Use at least 8 characters.'),
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(3, 'At least 3 characters.')
+    .regex(/^[a-z0-9._-]+$/, 'Use letters, numbers, dots, dashes or underscores only.'),
+  password,
   role: z.enum(['admin', 'staff']).default('staff'),
 });
-const updateBody = z.object({
-  name: z.string().trim().min(1).optional(),
-  role: z.enum(['admin', 'staff']).optional(),
-});
-const statusBody = z.object({ isActive: z.boolean() });
+const updateBody = z
+  .strictObject({
+    name: z.string().trim().min(1, 'Enter a name.').optional(),
+    role: z.enum(['admin', 'staff']).optional(),
+  })
+  .refine((b) => Object.keys(b).length > 0, 'Send a name or a role to change.');
+const statusBody = z.strictObject({ isActive: z.boolean() });
+const passwordBody = z.strictObject({ password });
 
 router.get('/', async (_req, res) => {
-  res.json({ items: await User.find().sort({ name: 1 }) });
+  res.json({ items: await User.find().sort({ isActive: -1, name: 1 }) });
 });
 
 router.post('/', validate({ body: createBody }), async (req, res) => {
-  const { password, ...rest } = req.valid.body;
-  const user = await User.create({ ...rest, passwordHash: await bcrypt.hash(password, 12) });
+  const { password: plain, ...rest } = req.valid.body;
+  const user = await User.create({ ...rest, passwordHash: await bcrypt.hash(plain, 12) });
   res.status(201).json(user);
 });
 
@@ -40,6 +49,15 @@ router.put('/:id', validate({ params: idParams, body: updateBody }), async (req,
   });
   if (!user) throw notFound('User not found.');
   res.json(user);
+});
+
+// An admin sets a new password for someone who forgot theirs. People change their own through /auth/password.
+router.post('/:id/password', validate({ params: idParams, body: passwordBody }), async (req, res) => {
+  const user = await User.findById(req.valid.params.id);
+  if (!user) throw notFound('User not found.');
+  user.passwordHash = await bcrypt.hash(req.valid.body.password, 12);
+  await user.save();
+  res.json({ message: `Password changed for ${user.name}.` });
 });
 
 router.patch('/:id/status', validate({ params: idParams, body: statusBody }), async (req, res) => {
