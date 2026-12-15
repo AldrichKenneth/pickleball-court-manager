@@ -6,6 +6,7 @@ import { validate } from '../middleware/validate.js';
 import { idParams, pageQuery } from '../lib/schemas.js';
 import { notFound } from '../lib/errors.js';
 import { getWalkInGuest } from '../services/customerService.js';
+import { withDerived } from '../services/reservationService.js';
 
 const router = Router(); // mounted behind requireAuth
 
@@ -54,8 +55,9 @@ router.get('/:id', validate({ params: idParams }), async (req, res) => {
 router.get('/:id/reservations', validate({ params: idParams }), async (req, res) => {
   const items = await Reservation.find({ customer: req.valid.params.id })
     .populate('court', 'name')
-    .sort({ date: -1, startHour: -1 });
-  res.json({ items });
+    .sort({ date: -1, startHour: -1 })
+    .lean();
+  res.json({ items: items.map((r) => withDerived(r)) });
 });
 
 router.post('/', validate({ body: customerBody }), async (req, res) => {

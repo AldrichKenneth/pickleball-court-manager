@@ -14,6 +14,7 @@ const PAY = {
   partial: { label: 'Partial', fill: '#FFF1CC', accent: '#C98A00', text: '#4A3200' },
   unpaid: { label: 'Unpaid', fill: '#FBE0DC', accent: '#C8412F', text: '#5A150C' },
   done: { label: 'Completed', fill: '#D3DED0', accent: '#6F8F7B', text: '#22312A' },
+  noShow: { label: 'No-show', fill: '#D3DED0', accent: '#6F8F7B', text: '#22312A' },
 };
 const HATCH = 'repeating-linear-gradient(135deg,#E1E5DD 0 8px,#EFF2EC 8px 16px)';
 const NOW_LINE = '2px solid #1F5C3F';
@@ -47,7 +48,7 @@ function Cell({ cell, court, day, isNowRow, isSelected, onFree, onOpen, firstHou
 
   if (cell.state === 'booked') {
     const r = cell.reservation;
-    const style = r?.status === 'completed' ? PAY.done : (PAY[r?.paymentStatus] ?? PAY.unpaid);
+    const style = r?.status === 'completed' ? PAY.done : r?.status === 'no_show' ? PAY.noShow : (PAY[r?.paymentStatus] ?? PAY.unpaid);
     const first = r && cell.hour === r.startHour;
     const last = r && cell.hour === r.endHour - 1;
     return (
@@ -67,7 +68,7 @@ function Cell({ cell, court, day, isNowRow, isSelected, onFree, onOpen, firstHou
               </span>
             </>
           ) : (
-            <span className="text-xs">{r?.status === 'completed' ? 'Completed' : 'Reserved'}</span>
+            <span className="text-xs">{r?.status === 'completed' ? 'Completed' : r?.status === 'no_show' ? 'No-show' : 'Reserved'}</span>
           )}
         </button>
       </td>

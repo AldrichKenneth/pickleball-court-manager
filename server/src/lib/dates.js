@@ -34,6 +34,14 @@ export function isSlotInPast(date, hour, now = new Date()) {
   return hour < cur.hour;
 }
 
+// True once the first hour of a reservation has begun (used to allow completed / no-show).
+export function hasStarted(date, startHour, now = new Date()) {
+  const cur = manilaNow(now);
+  if (date < cur.date) return true;
+  if (date > cur.date) return false;
+  return startHour <= cur.hour;
+}
+
 // 0..24 -> "12 AM", "6 AM", "12 PM", "10 PM" (24 = midnight at the end of the day)
 export const hourLabel = (h) => `${((h + 11) % 12) + 1} ${h % 24 < 12 ? 'AM' : 'PM'}`;
 

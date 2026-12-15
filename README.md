@@ -9,12 +9,13 @@ MERN stack: MongoDB (local), Express 5, React 19 (Vite), Node.js. Plain JavaScri
 |---|---|
 | Database models | All 7 collections, including the unique partial index that prevents double-booking |
 | Login | HttpOnly cookie (also accepts a Bearer token for API clients), admin and staff roles |
-| API (working) | `/api/auth`, `/users` (admin), `/courts`, `/customers` (incl. `/customers/walk-in`), `/settings`, `/schedule`, `/availability` (incl. `/availability/walk-in`), `POST` and `GET /:id` on `/reservations` |
-| API (placeholders, return 501) | `/addons`, the rest of `/reservations` (list, edit, cancel, status, payments), `/dashboard`, `/reports` |
+| API (working) | `/api/auth`, `/users` (admin), `/courts`, `/customers` (incl. `/customers/walk-in`), `/settings`, `/addons`, `/schedule`, `/availability` (incl. `/availability/walk-in`), `/reservations` (list, create, details, edit, cancel, status, payments) |
+| API (placeholders, return 501) | `/dashboard`, `/reports`, and the stretch routes `/reservations/:id/reschedule` and `/receipt` |
+| Reservation lifecycle | `server/src/services/reservationService.js`: payments (add, void), cancel, completed / no-show / reopen, edit notes and add-ons, list with filters |
 | Booking guard | `server/src/services/slotService.js`: insert slots, roll back on conflict, discard on failed create, release on cancel |
 | Booking service | `server/src/services/bookingService.js`: window rules, per-hour pricing, deposit, `PB-YYYYMMDD-NNN` code |
 | Schedule | `server/src/services/scheduleService.js`: builds the court-by-hour grid, free ranges, walk-in court choice |
-| Frontend | Login, app shell with role-aware sidebar, Courts, Customers, Settings, and the **Schedule grid with the New reservation drawer and Walk-in button**; placeholders for the rest |
+| Frontend | Login, app shell with role-aware sidebar, Courts, Customers (with detail page), Settings, Add-ons, Reservations (list and details), and the **Schedule grid with the New reservation drawer and Walk-in button**; placeholders for Dashboard, Reports and Users |
 | Tests | Logic, auth and API tests (run now); database tests for the booking guard (run on your machine) |
 
 Everything else follows `Pickleball_Court_Manager_Project_Plan.docx` (the 5-day plan, full schema and API list).
@@ -111,7 +112,14 @@ client/
 - **Walk-in guest**: one shared customer named `Walk-in guest`, created by `npm run seed` or on first use.
   `GET /api/availability/walk-in` returns today, the current Manila hour, the first free active court and that
   customer, for the Walk-in button.
-- **Unknown fields are rejected** on `POST /api/reservations` (`z.strictObject`). Add-ons arrive on Day 3.
+- **Unknown fields are rejected** on `POST /api/reservations` (`z.strictObject`).
+- **Reservation rules (Day 3)**:
+  - Status moves `reserved` to `completed`, `no_show` or `cancelled`. Completed and no-show can be reopened. Cancelled is final: book again instead.
+  - Completed and no-show are only allowed once the booking has started (Manila time). Completing with an unpaid balance is allowed; the balance stays visible.
+  - Cancelling frees the hours at once. Payments stay on record and the booking shows **refund due**. An admin records the refund by voiding the payment.
+  - Payments cannot exceed the balance. A void keeps the payment in the list (struck through, with a reason) but stops it counting. Only admins can void.
+  - Add-ons are copied into the booking (name and price) so a later catalog price change never alters old bookings. They can be edited only while the booking is `reserved`, and never below what was already paid.
+  - Notes can be edited at any status. To change court, date or hours, cancel and rebook.
 
 ## 5. Tests
 
@@ -124,7 +132,7 @@ npm run test:db   # booking guard and full reservation flow against a temporary 
 `test:db` downloads a MongoDB binary the first time (needs internet once) and runs it in memory, so it never
 touches your real data. These database tests were written but could not be run where this starter was built,
 so run them as soon as you copy the Day 2 files; if one fails, send me the output before building on it.
-`booking.db.test.js` (6 tests) passed on your machine; `reservations.db.test.js` (new, Day 2) has not been run yet.
+`booking.db.test.js` and `reservations.db.test.js` passed on your machine; `lifecycle.db.test.js` (new, Day 3) has not been run yet.
 
 For endpoint testing, create a Bruno (or Postman) collection with an environment variable `baseUrl =
 http://localhost:5000/api`. Log in once; the cookie is kept automatically. Alternatively copy the `token` from the

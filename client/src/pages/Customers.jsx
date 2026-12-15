@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Link } from 'react-router';
 import { get, post, put, del } from '@/api/client';
 import { Button, EmptyState, Field, Modal, PageHeader, Pagination, inputClass } from '@/components/ui';
 
@@ -141,7 +142,11 @@ export default function Customers() {
             <tbody className="divide-y divide-slate-100">
               {items.map((c) => (
                 <tr key={c._id}>
-                  <td className="px-4 py-3 font-medium">{c.fullName}</td>
+                  <td className="px-4 py-3 font-medium">
+                    <Link to={`/customers/${c._id}`} className="hover:underline">
+                      {c.fullName}
+                    </Link>
+                  </td>
                   <td className="px-4 py-3">{c.contactNumber}</td>
                   <td className="px-4 py-3 text-slate-600">{c.email || '-'}</td>
                   <td className="max-w-xs truncate px-4 py-3 text-slate-600">{c.notes || '-'}</td>

@@ -14,6 +14,7 @@ import settingsRoutes from './routes/settings.js';
 import scheduleRoutes from './routes/schedule.js';
 import availabilityRoutes from './routes/availability.js';
 import reservationRoutes from './routes/reservations.js';
+import addonRoutes from './routes/addons.js';
 import { planned } from './routes/planned.js';
 
 export function createApp() {
@@ -42,7 +43,7 @@ export function createApp() {
   api.use('/reservations', reservationRoutes);
 
   // Built on later days (see the project plan).
-  api.use('/addons', planned(3, 'add-on catalog'));
+  api.use('/addons', addonRoutes);
   api.use('/dashboard', planned(4, 'dashboard summary'));
   api.use('/reports', planned(4, 'reports'));
 

@@ -93,6 +93,7 @@ export default function BookingDrawer({ initial, courts, today, onClose, onBooke
   const [method, setMethod] = useState('cash');
   const [referenceNo, setReferenceNo] = useState('');
   const [notes, setNotes] = useState('');
+  const [qty, setQty] = useState({}); // add-on id -> quantity
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -106,6 +107,13 @@ export default function BookingDrawer({ initial, courts, today, onClose, onBooke
     queryFn: () => get('/availability', { date, court: courtId }),
     enabled: Boolean(courtId && date),
   });
+
+  // The add-ons section only appears when the venue has an add-on catalog.
+  const { data: catalog } = useQuery({ queryKey: ['addons', 'active'], queryFn: () => get('/addons', { active: 'true' }) });
+  const addonItems = catalog?.items ?? [];
+  const setQtyFor = (id, n) => setQty((q) => ({ ...q, [id]: Math.max(0, Math.min(99, n)) }));
+  const addOnLines = addonItems.filter((i) => (qty[i._id] ?? 0) > 0).map((i) => ({ item: i._id, name: i.name, unitPrice: i.unitPrice, qty: qty[i._id] }));
+  const addOnsSum = addOnLines.reduce((sum, a) => sum + a.qty * a.unitPrice, 0);
 
   const rateByHour = useMemo(() => new Map((avail?.freeHours ?? []).map((h) => [h.hour, h.rate])), [avail]);
   const freeStarts = avail?.freeHours.map((h) => h.hour) ?? [];
@@ -130,7 +138,8 @@ export default function BookingDrawer({ initial, courts, today, onClose, onBooke
   }, [avail]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const hours = startHour != null && endHour != null ? Array.from({ length: endHour - startHour }, (_, i) => startHour + i) : [];
-  const total = hours.reduce((sum, h) => sum + (rateByHour.get(h) ?? 0), 0);
+  const courtTotal = hours.reduce((sum, h) => sum + (rateByHour.get(h) ?? 0), 0);
+  const total = courtTotal > 0 ? courtTotal + addOnsSum : 0;
   const deposit = depositText.trim() === '' ? 0 : Number(depositText);
   const depositError =
     depositText.trim() === ''
@@ -152,6 +161,7 @@ export default function BookingDrawer({ initial, courts, today, onClose, onBooke
         date,
         startHour,
         endHour,
+        ...(addOnLines.length ? { addOns: addOnLines.map((a) => ({ item: a.item, qty: a.qty })) } : {}),
         ...(deposit > 0 ? { payment: { amount: deposit, method, referenceNo: referenceNo.trim() } } : {}),
         notes: notes.trim(),
       }),
@@ -252,6 +262,30 @@ export default function BookingDrawer({ initial, courts, today, onClose, onBooke
             </p>
           )}
 
+          {addonItems.length > 0 && (
+            <div>
+              <div className="mb-1 text-sm font-medium text-slate-700">Add-ons (optional)</div>
+              <ul className="divide-y divide-slate-100 rounded-md border border-slate-200 text-sm" data-testid="addon-list">
+                {addonItems.map((i) => (
+                  <li key={i._id} className="flex items-center justify-between px-3 py-2">
+                    <span>
+                      {i.name} <span className="text-slate-500">{peso(i.unitPrice)}</span>
+                    </span>
+                    <span className="flex items-center gap-2">
+                      <button type="button" className="h-7 w-7 rounded border border-slate-300" aria-label={`Fewer ${i.name}`} onClick={() => setQtyFor(i._id, (qty[i._id] ?? 0) - 1)}>
+                        −
+                      </button>
+                      <span className="w-5 text-center">{qty[i._id] ?? 0}</span>
+                      <button type="button" className="h-7 w-7 rounded border border-slate-300" aria-label={`More ${i.name}`} onClick={() => setQtyFor(i._id, (qty[i._id] ?? 0) + 1)}>
+                        +
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <div>
             <div className="mb-1 text-sm font-medium text-slate-700">Price</div>
             <div className="rounded-md border border-slate-200 text-sm" data-testid="price-table">
@@ -261,6 +295,14 @@ export default function BookingDrawer({ initial, courts, today, onClose, onBooke
                     {hourLabel(h)} – {hourLabel(h + 1)}
                   </span>
                   <span>{peso(rateByHour.get(h))}</span>
+                </div>
+              ))}
+              {addOnLines.map((a) => (
+                <div key={a.item} className="flex justify-between border-b border-slate-100 px-3 py-1.5">
+                  <span>
+                    {a.name} × {a.qty}
+                  </span>
+                  <span>{peso(a.qty * a.unitPrice)}</span>
                 </div>
               ))}
               {hours.length === 0 && <div className="px-3 py-2 text-slate-500">Choose a free hour.</div>}

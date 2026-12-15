@@ -5,6 +5,10 @@ import Courts from '@/pages/Courts';
 import Customers from '@/pages/Customers';
 import Settings from '@/pages/Settings';
 import Schedule from '@/pages/Schedule';
+import Reservations from '@/pages/Reservations';
+import ReservationDetails from '@/pages/ReservationDetails';
+import CustomerDetails from '@/pages/CustomerDetails';
+import Addons from '@/pages/Addons';
 import Placeholder from '@/pages/Placeholder';
 
 export default function App() {
@@ -18,10 +22,10 @@ export default function App() {
           <Route element={<Layout />}>
             <Route index element={<Placeholder title="Dashboard" day={4} note="Mockup is in the project plan." />} />
             <Route path="schedule" element={<Schedule />} />
-            <Route path="reservations" element={<Placeholder title="Reservations" day={3} />} />
-            <Route path="reservations/:id" element={<Placeholder title="Reservation details" day={3} />} />
+            <Route path="reservations" element={<Reservations />} />
+            <Route path="reservations/:id" element={<ReservationDetails />} />
             <Route path="customers" element={<Customers />} />
-            <Route path="customers/:id" element={<Placeholder title="Customer details" day={3} />} />
+            <Route path="customers/:id" element={<CustomerDetails />} />
             <Route path="reports" element={<Placeholder title="Reports" day={4} />} />
           </Route>
         </Route>
@@ -30,7 +34,7 @@ export default function App() {
         <Route element={<ProtectedRoute adminOnly />}>
           <Route element={<Layout />}>
             <Route path="courts" element={<Courts />} />
-            <Route path="addons" element={<Placeholder title="Add-ons" day={3} />} />
+            <Route path="addons" element={<Addons />} />
             <Route path="settings" element={<Settings />} />
             <Route path="users" element={<Placeholder title="Users" day={5} />} />
           </Route>

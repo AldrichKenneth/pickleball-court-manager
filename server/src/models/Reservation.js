@@ -10,6 +10,10 @@ const paymentSchema = new mongoose.Schema({
   referenceNo: { type: String, trim: true, default: '' },
   paidAt: { type: Date, default: Date.now },
   receivedBy: { type: ObjectId, ref: 'User' },
+  // A voided payment stays in the list for the audit trail but no longer counts towards amountPaid.
+  voidedAt: Date,
+  voidedBy: { type: ObjectId, ref: 'User' },
+  voidReason: { type: String, trim: true },
 });
 
 // Snapshot of the add-on at booking time, so later price changes do not alter old bookings.

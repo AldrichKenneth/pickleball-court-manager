@@ -1,12 +1,13 @@
 import Court from '../models/Court.js';
+import AddonItem from '../models/AddonItem.js';
 import Customer from '../models/Customer.js';
 import Reservation from '../models/Reservation.js';
 import Setting from '../models/Setting.js';
-import Slot from '../models/Slot.js';
 import { badRequest, notFound } from '../lib/errors.js';
 import { hourLabel, isSlotInPast } from '../lib/dates.js';
 import { ratesForRange } from '../lib/pricing.js';
-import { paymentStatusFor } from '../lib/payments.js';
+import { addOnsTotal, paymentStatusFor } from '../lib/payments.js';
+import { buildAddOns, getReservationDetails } from './reservationService.js';
 import { discardSlots, newId, reserveSlots } from './slotService.js';
 
 // ---------- pure helpers (unit tested without a database) ----------
@@ -54,6 +55,7 @@ async function nextReservationCode(date) {
 //   3. create the reservation with the same pre-generated _id; if that fails, discard the slots
 export async function createReservation({ input, user, nowDate = new Date() }) {
   const { date, startHour, endHour, payment, notes } = input;
+  const requestedAddOns = input.addOns ?? [];
 
   const [settings, court, customer] = await Promise.all([
     Setting.getMain(),
@@ -65,8 +67,11 @@ export async function createReservation({ input, user, nowDate = new Date() }) {
 
   validateBookingWindow({ court, settings, date, startHour, endHour, nowDate });
 
+  const catalog = requestedAddOns.length ? await AddonItem.find({ _id: { $in: requestedAddOns.map((a) => a.item) } }).lean() : [];
+  const addOns = buildAddOns({ catalog, requested: requestedAddOns });
+
   const rates = ratesForRange(court, settings, startHour, endHour);
-  const totalAmount = rates.reduce((sum, r) => sum + r.rate, 0);
+  const totalAmount = rates.reduce((sum, r) => sum + r.rate, 0) + addOnsTotal(addOns);
 
   if (payment && payment.amount > totalAmount) {
     throw badRequest(`The deposit (₱${payment.amount}) is more than the total (₱${totalAmount}).`);
@@ -76,12 +81,13 @@ export async function createReservation({ input, user, nowDate = new Date() }) {
   const reservationId = newId();
   await reserveSlots({ reservationId, courtId: court._id, courtName: court.name, date, rates });
 
+  let created;
   try {
     // The code is read then used, so two bookings on the same date at the same instant could pick the same
     // number. The unique index on reservationCode rejects the loser, which simply tries the next number.
     for (let attempt = 1; ; attempt += 1) {
       try {
-        const created = await Reservation.create({
+        created = await Reservation.create({
           _id: reservationId,
           reservationCode: await nextReservationCode(date),
           customer: customer._id,
@@ -97,11 +103,11 @@ export async function createReservation({ input, user, nowDate = new Date() }) {
           payments: payment
             ? [{ amount: payment.amount, method: payment.method, referenceNo: payment.referenceNo, paidAt: nowDate, receivedBy: user._id }]
             : [],
-          addOns: [], // add-ons arrive on Day 3
+          addOns,
           notes,
           createdBy: user._id,
         });
-        return created;
+        break;
       } catch (err) {
         const codeClash = err?.code === 11000 && err?.keyPattern?.reservationCode;
         if (!codeClash || attempt >= 5) throw err;
@@ -111,16 +117,6 @@ export async function createReservation({ input, user, nowDate = new Date() }) {
     await discardSlots(reservationId);
     throw err;
   }
-}
-
-// Reservation with customer, court and its slots, for the details panel.
-export async function getReservationDetails(id) {
-  const reservation = await Reservation.findById(id)
-    .populate('customer', 'fullName contactNumber email')
-    .populate('court', 'name type')
-    .populate('createdBy', 'name')
-    .lean();
-  if (!reservation) throw notFound('Reservation not found.');
-  const slots = await Slot.find({ reservation: id }).sort({ hour: 1 }).lean();
-  return { ...reservation, slots };
+  // Outside the try: once the reservation exists its slots must never be discarded.
+  return getReservationDetails(created._id);
 }

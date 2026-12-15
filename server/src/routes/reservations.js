@@ -1,8 +1,18 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../middleware/validate.js';
-import { idParams, objectId, pesos } from '../lib/schemas.js';
-import { createReservation, getReservationDetails } from '../services/bookingService.js';
+import { adminOnly } from '../middleware/auth.js';
+import { idParams, objectId, pageQuery, pesos } from '../lib/schemas.js';
+import { createReservation } from '../services/bookingService.js';
+import {
+  addPayment,
+  cancelReservation,
+  changeStatus,
+  getReservationDetails,
+  listReservations,
+  updateReservation,
+  voidPayment,
+} from '../services/reservationService.js';
 import { planned } from './planned.js';
 import { realDate } from './schedule.js';
 
@@ -12,12 +22,21 @@ const hour = (min, max) =>
   z.number({ error: 'Enter an hour.' }).int('Use a whole hour.').min(min, `Use ${min} to ${max}.`).max(max, `Use ${min} to ${max}.`);
 
 const paymentBody = z.strictObject({
-  amount: pesos.min(1, 'A deposit must be at least ₱1.'),
+  amount: pesos.min(1, 'A payment must be at least ₱1.'),
   method: z.enum(['cash', 'gcash', 'other']).default('cash'),
   referenceNo: z.string().trim().default(''),
 });
 
-// strictObject: unknown fields are rejected instead of silently ignored (add-ons arrive on Day 3).
+const addOnLines = z
+  .array(
+    z.strictObject({
+      item: objectId,
+      qty: z.number({ error: 'Enter a quantity.' }).int('Use a whole number.').min(1, 'Quantity must be at least 1.').max(99),
+    }),
+  )
+  .max(20);
+
+// strictObject: unknown fields are rejected instead of silently ignored.
 const createBody = z
   .strictObject({
     customer: objectId,
@@ -26,20 +45,79 @@ const createBody = z
     startHour: hour(0, 23),
     endHour: hour(1, 24),
     payment: paymentBody.optional(),
+    addOns: addOnLines.default([]),
     notes: z.string().trim().default(''),
   })
   .refine((b) => b.endHour > b.startHour, { path: ['endHour'], message: 'End hour must be after the start hour.' });
 
+const updateBody = z
+  .strictObject({ notes: z.string().trim().optional(), addOns: addOnLines.optional() })
+  .refine((b) => b.notes !== undefined || b.addOns !== undefined, { message: 'Send notes, add-ons, or both.' });
+
+const listQuery = z.object({
+  date: realDate.optional(),
+  from: realDate.optional(),
+  to: realDate.optional(),
+  court: objectId.optional(),
+  customer: objectId.optional(),
+  status: z.enum(['reserved', 'completed', 'no_show', 'cancelled']).optional(),
+  paymentStatus: z.enum(['unpaid', 'partial', 'paid']).optional(),
+  search: z.string().trim().max(80).optional(),
+  order: z.enum(['asc', 'desc']).default('desc'),
+  ...pageQuery,
+});
+
+const paymentParams = z.object({ id: objectId, paymentId: objectId });
+
+router.get('/', validate({ query: listQuery }), async (req, res) => {
+  res.json(await listReservations(req.valid.query));
+});
+
 router.post('/', validate({ body: createBody }), async (req, res) => {
-  const reservation = await createReservation({ input: req.valid.body, user: req.user });
-  res.status(201).json(reservation);
+  res.status(201).json(await createReservation({ input: req.valid.body, user: req.user }));
 });
 
 router.get('/:id', validate({ params: idParams }), async (req, res) => {
   res.json(await getReservationDetails(req.valid.params.id));
 });
 
-// List, edit, cancel, status and payment routes are built on Day 3.
-router.use(planned(3, 'reservation list, edit, cancel, status and payments'));
+router.put('/:id', validate({ params: idParams, body: updateBody }), async (req, res) => {
+  res.json(await updateReservation({ id: req.valid.params.id, input: req.valid.body }));
+});
+
+router.patch(
+  '/:id/cancel',
+  validate({ params: idParams, body: z.strictObject({ reason: z.string().trim().default('') }).prefault({}) }),
+  async (req, res) => {
+    res.json(await cancelReservation({ id: req.valid.params.id, reason: req.valid.body.reason }));
+  },
+);
+
+// completed or no_show once the booking has started; "reserved" reopens one of those after a mis-click.
+router.patch(
+  '/:id/status',
+  validate({ params: idParams, body: z.strictObject({ status: z.enum(['completed', 'no_show', 'reserved']) }) }),
+  async (req, res) => {
+    res.json(await changeStatus({ id: req.valid.params.id, status: req.valid.body.status }));
+  },
+);
+
+router.post('/:id/payments', validate({ params: idParams, body: paymentBody }), async (req, res) => {
+  res.status(201).json(await addPayment({ id: req.valid.params.id, input: req.valid.body, user: req.user }));
+});
+
+// Admin only: voiding changes the money on record. Also how a refund is recorded after a cancellation.
+router.delete(
+  '/:id/payments/:paymentId',
+  adminOnly,
+  validate({ params: paymentParams, body: z.strictObject({ reason: z.string().trim().default('') }).prefault({}) }),
+  async (req, res) => {
+    const { id, paymentId } = req.valid.params;
+    res.json(await voidPayment({ id, paymentId, reason: req.valid.body.reason, user: req.user }));
+  },
+);
+
+// Stretch items from the plan.
+router.use(planned(5, 'reschedule and receipt (stretch)'));
 
 export default router;

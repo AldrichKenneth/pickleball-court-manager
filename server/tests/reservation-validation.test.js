@@ -46,15 +46,52 @@ describe('POST /api/reservations validation', () => {
     expect((await post({ ...good, date: '2099-02-30' })).status).toBe(400);
     expect((await post({ ...good, court: 'nope' })).status).toBe(400);
   });
-  it('rejects unknown fields instead of ignoring them (add-ons come on Day 3)', async () => {
-    const res = await post({ ...good, addOns: [{ item: id, qty: 1 }] });
-    expect(res.status).toBe(400);
+  it('rejects unknown fields instead of ignoring them', async () => {
+    expect((await post({ ...good, totalAmount: 1 })).status).toBe(400);
+  });
+  it('rejects bad add-on lines: zero or fractional quantity, bad id, extra fields', async () => {
+    expect((await post({ ...good, addOns: [{ item: id, qty: 0 }] })).status).toBe(400);
+    expect((await post({ ...good, addOns: [{ item: id, qty: 1.5 }] })).status).toBe(400);
+    expect((await post({ ...good, addOns: [{ item: 'nope', qty: 1 }] })).status).toBe(400);
+    expect((await post({ ...good, addOns: [{ item: id, qty: 1, unitPrice: 1 }] })).status).toBe(400);
   });
   it('rejects bad deposits: zero, negative, fractional, unknown method', async () => {
     expect((await post({ ...good, payment: { amount: 0 } })).status).toBe(400);
     expect((await post({ ...good, payment: { amount: -50 } })).status).toBe(400);
     expect((await post({ ...good, payment: { amount: 100.5 } })).status).toBe(400);
     expect((await post({ ...good, payment: { amount: 100, method: 'bitcoin' } })).status).toBe(400);
+  });
+});
+
+describe('reservation lifecycle validation', () => {
+  const rid = 'c'.repeat(24);
+  it('list rejects bad filters', async () => {
+    expect((await agent.get('/api/reservations?status=lost')).status).toBe(400);
+    expect((await agent.get('/api/reservations?from=2026-13-40')).status).toBe(400);
+    expect((await agent.get('/api/reservations?paymentStatus=maybe')).status).toBe(400);
+    expect((await agent.get('/api/reservations?limit=500')).status).toBe(400);
+  });
+  it('status accepts only completed, no_show or reserved', async () => {
+    expect((await agent.patch(`/api/reservations/${rid}/status`).send({ status: 'cancelled' })).status).toBe(400);
+    expect((await agent.patch(`/api/reservations/${rid}/status`).send({})).status).toBe(400);
+  });
+  it('payments reject zero, negative, fractional and unknown methods', async () => {
+    for (const body of [{ amount: 0 }, { amount: -5 }, { amount: 10.5 }, { amount: 10, method: 'crypto' }, {}]) {
+      expect((await agent.post(`/api/reservations/${rid}/payments`).send(body)).status).toBe(400);
+    }
+  });
+  it('edit needs notes or add-ons and rejects other fields', async () => {
+    expect((await agent.put(`/api/reservations/${rid}`).send({})).status).toBe(400);
+    expect((await agent.put(`/api/reservations/${rid}`).send({ startHour: 9 })).status).toBe(400);
+  });
+  it('voiding a payment is admin only', async () => {
+    const res = await agent.delete(`/api/reservations/${rid}/payments/${rid}`);
+    expect(res.status).toBe(403);
+  });
+  it('add-on catalog changes are admin only and validated', async () => {
+    expect((await agent.post('/api/addons').send({ name: 'Paddle', unitPrice: 100 })).status).toBe(403);
+    expect((await agent.put(`/api/addons/${rid}`).send({ name: 'Paddle', unitPrice: 100 })).status).toBe(403);
+    expect((await agent.delete(`/api/addons/${rid}`)).status).toBe(403);
   });
 });
 
@@ -70,8 +107,8 @@ describe('read endpoints validation', () => {
   it('reservation details reject a bad id', async () => {
     expect((await agent.get('/api/reservations/nope')).status).toBe(400);
   });
-  it('unbuilt reservation routes still answer 501 with the standard shape', async () => {
-    const res = await agent.patch(`/api/reservations/${id}/cancel`).send({});
+  it('unbuilt (stretch) reservation routes still answer 501 with the standard shape', async () => {
+    const res = await agent.patch(`/api/reservations/${id}/reschedule`).send({});
     expect(res.status).toBe(501);
     expect(res.body).toHaveProperty('errors');
   });
