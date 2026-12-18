@@ -49,9 +49,10 @@ export function Field({ label, error, hint, children }) {
 }
 
 // Inputs and selects get a fixed height (not just a minimum): Windows draws a <select> shorter than a date input
-// otherwise, and a row of filters stops lining up.
+// otherwise, and a row of filters stops lining up. Selects draw our own chevron (index.css), 14px in from the edge,
+// with room kept for it, instead of the browser's arrow that Windows jams against the border.
 export const inputClass =
-  '[&:is(input,select)]:h-10 pointer-coarse:[&:is(input,select)]:h-11 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-navy-900 outline-none placeholder:text-slate-400 pointer-coarse:min-h-11 pointer-coarse:text-base focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 disabled:bg-slate-50 disabled:text-slate-500';
+  '[&:is(select)]:pr-10 [&:is(input,select)]:h-10 pointer-coarse:[&:is(input,select)]:h-11 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-navy-900 outline-none placeholder:text-slate-400 pointer-coarse:min-h-11 pointer-coarse:text-base focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 disabled:bg-slate-50 disabled:text-slate-500';
 
 // A small status pill. The words carry the meaning; the colour only backs them up.
 export function Badge({ tone = 'slate', children }) {

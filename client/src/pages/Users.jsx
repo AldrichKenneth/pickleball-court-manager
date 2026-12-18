@@ -10,6 +10,7 @@ import { Badge, Button, DataTable, EmptyState, ErrorState, Field, Loading, Modal
 import { useAuth } from '@/context/AuthContext';
 import { formatShort } from '@/lib/dates';
 import { Plus } from 'lucide-react';
+import Intro from '@/components/Intro';
 
 const password = z.string().min(8, 'Use at least 8 characters.').max(72, 'Use at most 72 characters.');
 const createSchema = z.object({
@@ -187,9 +188,7 @@ export default function Users() {
   return (
     <div>
       <PageHeader title="Users" action={<Button size="lg" icon={Plus} onClick={() => setModal({ kind: 'create' })}>Add user</Button>} />
-      <p className="-mt-2 mb-4 max-w-2xl text-sm text-slate-600 md:-mt-4">
-        People who can log in. Switching someone off logs them out straight away and keeps everything they did on record.
-      </p>
+      <Intro className="-mt-2 mb-4 md:-mt-4">People who can log in. Switching someone off logs them out at once and keeps their records.</Intro>
 
       {isLoading && <Loading />}
       {error && <ErrorState error={error} />}

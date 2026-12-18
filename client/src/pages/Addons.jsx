@@ -9,6 +9,7 @@ import { get, post, put, del } from '@/api/client';
 import { Badge, Button, DataTable, EmptyState, ErrorState, Field, Loading, Modal, PageHeader, inputClass, peso } from '@/components/ui';
 import { errorText, useToast } from '@/components/Toast';
 import { Plus } from 'lucide-react';
+import Intro from '@/components/Intro';
 
 const schema = z.object({
   name: z.string().trim().min(1, 'Enter a name.'),
@@ -92,9 +93,10 @@ export default function Addons() {
     <div>
       <PageHeader
         title="Add-ons"
-        sub="Optional extras such as paddle or ball rental. If your venue has none, leave this empty and add-ons stay hidden when booking."
         action={<Button size="lg" icon={Plus} onClick={() => setEditing({})}>Add add-on</Button>}
       />
+
+      <Intro className="-mt-2 mb-4 md:-mt-4">Optional extras such as paddle or ball rental. With none set up, add-ons stay hidden when booking.</Intro>
 
       {isLoading && <Loading />}
       {error && <ErrorState error={error} />}

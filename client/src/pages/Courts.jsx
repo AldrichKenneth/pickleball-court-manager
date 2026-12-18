@@ -16,6 +16,7 @@ import { get, post, put, del } from '@/api/client';
 import { Badge, Button, EmptyState, ErrorState, Field, Loading, Modal, PageHeader, inputClass, peso } from '@/components/ui';
 import { errorText, useToast } from '@/components/Toast';
 import { Plus } from 'lucide-react';
+import Intro from '@/components/Intro';
 
 const pesos = z.coerce.number({ error: 'Enter an amount.' }).int('Use whole pesos.').min(0, 'Cannot be negative.');
 const schema = z.object({
@@ -257,9 +258,7 @@ export default function Courts() {
       {courts.length > 0 && (
         <>
           {canOrder && courts.length > 1 && (
-            <p className="mb-3 text-sm text-slate-600">
-              Drag a court by its handle, or use the arrows, to set the order shown on the schedule and in reports.
-            </p>
+            <Intro>Drag a court by its handle, or use the arrows, to set its order on the schedule and in reports.</Intro>
           )}
           <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={onDragEnd}>
             <SortableContext items={ids} strategy={verticalListSortingStrategy}>

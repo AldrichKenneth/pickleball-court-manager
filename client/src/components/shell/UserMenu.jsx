@@ -62,7 +62,7 @@ export default function UserMenu({ user, onChangePassword, onLogout, variant = '
       {open && (
         <div
           role="menu"
-          className={`absolute z-50 w-56 rounded-xl border border-white/10 bg-navy-800 p-1.5 shadow-lift ${compact ? 'bottom-0 left-full ml-2' : 'bottom-full left-0 mb-2'}`}
+          className={`absolute z-50 rounded-xl border border-white/10 bg-navy-800 p-1.5 shadow-lift ${compact ? 'bottom-0 left-full ml-2 w-56' : 'inset-x-0 bottom-full mb-2'}`}
         >
           <div className="px-3 py-2 text-xs text-[#a9b3d1]">
             Signed in as <span className="font-semibold text-white">{user.name}</span>

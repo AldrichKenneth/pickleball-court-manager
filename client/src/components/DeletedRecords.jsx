@@ -6,6 +6,7 @@ import { get } from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
 import { DataTable, EmptyState, ErrorState, Loading, Pagination, hourLabel, peso } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
+import Intro from '@/components/Intro';
 
 const LIMIT = 10;
 const when = (iso) => new Date(iso).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' });
@@ -24,9 +25,7 @@ export default function DeletedRecords() {
 
   return (
     <section aria-label="Deleted records" data-testid="deleted-records">
-      <p className="mb-4 max-w-2xl text-sm text-slate-600">
-        Reservations that were deleted for good, with who removed them, when and why. The money on them is no longer in any report.
-      </p>
+      <Intro>Reservations deleted for good, with who removed them, when and why. Their money is in no report.</Intro>
       {isLoading && <Loading />}
       {error && <ErrorState error={error} />}
       {!isLoading && !error && items.length === 0 && <EmptyState>Nothing has been deleted.</EmptyState>}

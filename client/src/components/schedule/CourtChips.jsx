@@ -40,7 +40,7 @@ export default function CourtChips({ courts, value, onChange }) {
         type="button"
         onClick={() => onChange(id)}
         aria-pressed={on}
-        className={`h-11 shrink-0 rounded-xl px-4 text-sm font-semibold transition-colors ${
+        className={`h-11 min-w-[9rem] shrink-0 rounded-xl px-5 text-sm md:min-w-[10rem] lg:min-w-[15rem] font-semibold transition-colors ${
           on ? 'bg-navy-900 text-white shadow-[0_3px_8px_rgb(14_26_61/0.28)]' : 'bg-slate-50 text-navy-900 ring-1 ring-inset ring-slate-200 hover:bg-slate-100'
         }`}
       >
@@ -60,7 +60,7 @@ export default function CourtChips({ courts, value, onChange }) {
         role="group"
         aria-label="Show courts"
         data-testid="court-chips"
-        className="-mx-2 -my-1 flex gap-1.5 overflow-x-auto px-2 py-1 [scrollbar-width:none] lg:-mx-3 lg:px-3 [&::-webkit-scrollbar]:hidden"
+        className="-mx-2 -my-1 flex justify-center-safe gap-2 overflow-x-auto px-2 py-1 [scrollbar-width:none] lg:-mx-3 lg:px-3 [&::-webkit-scrollbar]:hidden"
       >
         {chip('', 'All courts')}
         {courts.map((c) => chip(c._id, c.name))}

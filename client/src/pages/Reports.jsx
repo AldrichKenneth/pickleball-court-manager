@@ -8,6 +8,7 @@ import ExportButton from '@/components/ExportButton';
 import { useUnpaidReport } from '@/components/shell/hooks';
 import { Badge, DataTable, EmptyState, ErrorState, FilterField, Loading, PageHeader, Tabs, filterCardClass, hourLabel, inputClass, peso } from '@/components/ui';
 import { addDays, firstOfMonth, formatDate, formatDay, formatMonth, formatShort, manilaToday } from '@/lib/dates';
+import Intro from '@/components/Intro';
 
 const TABS = [
   { key: 'revenue', label: 'Revenue' },
@@ -268,7 +269,7 @@ function UnpaidTab() {
       ) : (
         <>
           <BookingTable items={data.items} today={today} amountOf={(r) => r.balance} />
-          {data.truncated && <p className="mt-3 text-sm text-slate-600">Showing the oldest {data.items.length} of {data.count}. The totals above cover all of them.</p>}
+          {data.truncated && <Intro className="mt-3">Showing the oldest {data.items.length} of {data.count}. The totals above cover all of them.</Intro>}
         </>
       )}
     </div>
@@ -294,9 +295,7 @@ function RefundsTab() {
           note={oldest ? oldest.customer?.fullName ?? 'Cancelled booking' : 'Nothing waiting'}
         />
       </Figures>
-      <p className="mb-3 max-w-2xl text-sm text-slate-600">
-        Cancelled bookings that still have money on record. After you hand the money back, open the reservation and void the payment so it leaves your revenue.
-      </p>
+      <Intro>Cancelled bookings with money still on record. Once refunded, open the booking and void the payment.</Intro>
       {data.refundsDue.items.length === 0 ? (
         <EmptyState>No refunds waiting.</EmptyState>
       ) : (
@@ -338,12 +337,12 @@ export default function Reports() {
         {tab === 'unpaid' && <UnpaidTab />}
         {tab === 'refunds' && <RefundsTab />}
       </div>
-      <p className="mt-6 text-sm text-slate-600">
+      <Intro className="mt-6">
         Revenue is money actually collected.{' '}
         <Link to="/reservations" className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline">
           See all reservations
         </Link>
-      </p>
+      </Intro>
     </div>
   );
 }

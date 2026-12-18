@@ -8,6 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { get, put } from '@/api/client';
 import { errorText, useToast } from '@/components/Toast';
 import { Button, ErrorState, Field, Loading, PageHeader, hourLabel, inputClass } from '@/components/ui';
+import Intro from '@/components/Intro';
 
 const hour = (max) =>
   z.coerce.number({ error: 'Enter an hour.' }).int('Use a whole number.').min(0, 'Use 0 to ' + max).max(max, 'Use 0 to ' + max);
@@ -88,7 +89,7 @@ export default function Settings() {
   return (
     <div className="max-w-2xl">
       <PageHeader title="Settings" />
-      <p className="-mt-2 mb-4 text-sm text-slate-600 md:-mt-4">Changes apply to new bookings. Bookings already made keep the price they were booked at.</p>
+      <Intro className="-mt-2 mb-4 md:-mt-4">Changes apply to new bookings. Bookings already made keep the price they were booked at.</Intro>
       <form
         onSubmit={handleSubmit((v) => {
           setServerError('');
