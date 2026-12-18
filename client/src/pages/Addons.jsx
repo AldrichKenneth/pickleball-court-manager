@@ -8,6 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { get, post, put, del } from '@/api/client';
 import { Badge, Button, DataTable, EmptyState, ErrorState, Field, Loading, Modal, PageHeader, inputClass, peso } from '@/components/ui';
 import { errorText, useToast } from '@/components/Toast';
+import { Plus } from 'lucide-react';
 
 const schema = z.object({
   name: z.string().trim().min(1, 'Enter a name.'),
@@ -92,17 +93,17 @@ export default function Addons() {
       <PageHeader
         title="Add-ons"
         sub="Optional extras such as paddle or ball rental. If your venue has none, leave this empty and add-ons stay hidden when booking."
-        action={<Button size="lg" onClick={() => setEditing({})}>Add add-on</Button>}
+        action={<Button size="lg" icon={Plus} onClick={() => setEditing({})}>Add add-on</Button>}
       />
 
       {isLoading && <Loading />}
       {error && <ErrorState error={error} />}
       {!isLoading && !error && items.length === 0 && (
-        <EmptyState action={<Button onClick={() => setEditing({})}>Add add-on</Button>}>No add-ons yet. Add paddle or ball rental if you offer them.</EmptyState>
+        <EmptyState action={<Button icon={Plus} onClick={() => setEditing({})}>Add add-on</Button>}>No add-ons yet. Add paddle or ball rental if you offer them.</EmptyState>
       )}
 
       {items.length > 0 && (
-        <div className="max-w-2xl">
+        <div className="max-w-3xl">
           <DataTable
             testId="addons-table"
             rows={items}
@@ -114,15 +115,15 @@ export default function Addons() {
             ]}
             actions={(i) => (
               <>
-                <Button variant="ghost" onClick={() => setEditing(i)}>
+                <Button variant="secondary" onClick={() => setEditing(i)}>
                   Edit
                 </Button>
                 {i.isActive ? (
-                  <Button variant="ghost" onClick={() => window.confirm(`Stop offering ${i.name}? Old bookings keep it.`) && remove.mutate(i._id)}>
+                  <Button variant="dangerOutline" className="min-w-[6.5rem]" onClick={() => window.confirm(`Stop offering ${i.name}? Old bookings keep it.`) && remove.mutate(i._id)}>
                     Remove
                   </Button>
                 ) : (
-                  <Button variant="ghost" onClick={() => restore.mutate(i)}>
+                  <Button variant="secondary" className="min-w-[6.5rem]" onClick={() => restore.mutate(i)}>
                     Restore
                   </Button>
                 )}

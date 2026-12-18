@@ -4,10 +4,11 @@ import { Delta, Meter, Pill, Skeleton, Sparkline } from './bits';
 import { pct } from '@/lib/dashboard';
 import { peso } from '@/components/ui';
 
-// The cards open something, so they answer the pointer: they lift a little, the shadow deepens, the border turns green
-// and the corner arrow moves. Touch screens have no hover, so the arrow is always there, faintly. Reduced motion: no movement.
+// The cards open something, so they answer the pointer: a 2px lift, a softer, deeper shadow fading in, a green-tinted
+// border and the corner arrow nudging up and right (the motion lives in index.css, `.stat-card`). Touch screens have
+// no hover, so the arrow is always there, faintly.
 const cardClass =
-  'group relative flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-card transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-1 hover:border-brand-500/60 hover:shadow-[0_10px_24px_rgb(14_26_61/0.12)] active:translate-y-0 active:shadow-card motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:p-5';
+  'stat-card group relative flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-card outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 sm:p-5';
 
 function Card({ to, label, testId, children }) {
   return (
@@ -17,7 +18,7 @@ function Card({ to, label, testId, children }) {
         size={18}
         strokeWidth={2}
         aria-hidden="true"
-        className="absolute right-4 top-4 text-slate-300 transition-[transform,color] duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-600 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 motion-reduce:group-hover:translate-y-0 sm:right-5 sm:top-5"
+        className="stat-arrow absolute right-4 top-4 text-slate-400 sm:right-5 sm:top-5"
       />
       {children}
     </Link>

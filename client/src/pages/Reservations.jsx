@@ -7,7 +7,7 @@ import { PaymentBadge, StatusBadge } from '@/components/reservationBits';
 import ExportButton from '@/components/ExportButton';
 import DeletedRecords from '@/components/DeletedRecords';
 import { useAuth } from '@/context/AuthContext';
-import { Button, DataTable, EmptyState, ErrorState, Loading, PageHeader, Pagination, hourLabel, inputClass, peso, useMediaQuery } from '@/components/ui';
+import { Button, DataTable, EmptyState, ErrorState, FilterField, Loading, PageHeader, Pagination, Tabs, filterCardClass, hourLabel, inputClass, peso, useMediaQuery } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
 
 const LIMIT = 15;
@@ -97,36 +97,17 @@ export default function Reservations() {
 
       {/* Admins get a second tab with the reservations that were deleted for good. Staff see no tabs at all. */}
       {isAdmin && (
-        <div role="tablist" aria-label="Reservations" className="-mx-4 mb-5 flex gap-1 overflow-x-auto border-b border-slate-200 px-4 md:mx-0 md:px-0">
-          {[
-            ['all', 'All reservations'],
-            ['deleted', 'Deleted records'],
-          ].map(([key, label]) => (
-            <button
-              key={key}
-              role="tab"
-              type="button"
-              id={`res-tab-${key}`}
-              aria-selected={tab === key}
-              aria-controls="res-panel"
-              tabIndex={tab === key ? 0 : -1}
-              onClick={() => setParams(key === 'all' ? {} : { tab: key }, { replace: true })}
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-                  e.preventDefault();
-                  const next = key === 'all' ? 'deleted' : 'all';
-                  setParams(next === 'all' ? {} : { tab: next }, { replace: true });
-                  requestAnimationFrame(() => document.getElementById(`res-tab-${next}`)?.focus());
-                }
-              }}
-              className={`-mb-px inline-flex min-h-12 shrink-0 items-center whitespace-nowrap border-b-[3px] px-4 text-sm font-semibold transition-colors ${
-                tab === key ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-600 hover:text-navy-900'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          tabs={[
+            { key: 'all', label: 'All reservations' },
+            { key: 'deleted', label: 'Deleted records' },
+          ]}
+          value={tab}
+          onChange={(key) => setParams(key === 'all' ? {} : { tab: key }, { replace: true })}
+          label="Reservations"
+          idPrefix="res-tab"
+          panelId="res-panel"
+        />
       )}
 
       <div role={isAdmin ? 'tabpanel' : undefined} id="res-panel" aria-labelledby={isAdmin ? `res-tab-${tab}` : undefined}>
@@ -134,12 +115,11 @@ export default function Reservations() {
       {tab === 'all' && (
         <>
       {/* Search is always in reach. On a phone the other filters sit behind one button that says how many are on. */}
-      <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-3 shadow-card md:p-4">
+      <div className={filterCardClass}>
         <div className="flex items-end gap-2">
-          <label className="block min-w-0 flex-1 md:max-w-sm">
-            <span className="mb-1 block text-xs font-semibold text-slate-600">Search</span>
+          <FilterField label="Search" className="flex-1 md:max-w-sm">
             <input className={inputClass} placeholder="Name or code" aria-label="Search reservations" value={filters.search} onChange={set('search')} />
-          </label>
+          </FilterField>
           <Button
             variant="secondary"
             className="shrink-0 md:hidden"
@@ -150,17 +130,14 @@ export default function Reservations() {
             Filters{activeCount > 0 ? ` (${activeCount})` : ''}
           </Button>
         </div>
-        <div id="reservation-filters" className={`${showFilters ? 'grid' : 'hidden'} mt-3 grid-cols-2 gap-3 md:mt-3 md:grid md:grid-cols-3 xl:grid-cols-6`}>
-          <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-600">From</span>
+        <div id="reservation-filters" className={`${showFilters ? 'grid' : 'hidden'} mt-4 grid-cols-2 gap-3 md:grid md:grid-cols-3 md:gap-4 xl:grid-cols-6`}>
+          <FilterField label="From">
             <input type="date" className={inputClass} aria-label="From date" value={filters.from} onChange={set('from')} />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-600">To</span>
+          </FilterField>
+          <FilterField label="To">
             <input type="date" className={inputClass} aria-label="To date" value={filters.to} onChange={set('to')} />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-600">Court</span>
+          </FilterField>
+          <FilterField label="Court">
             <select className={inputClass} aria-label="Court" value={filters.court} onChange={set('court')}>
               <option value="">All courts</option>
               {(courts?.items ?? []).map((c) => (
@@ -169,9 +146,8 @@ export default function Reservations() {
                 </option>
               ))}
             </select>
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-600">Status</span>
+          </FilterField>
+          <FilterField label="Status">
             <select className={inputClass} aria-label="Status" value={filters.status} onChange={set('status')}>
               <option value="">Any status</option>
               <option value="reserved">Reserved</option>
@@ -179,16 +155,15 @@ export default function Reservations() {
               <option value="no_show">No-show</option>
               <option value="cancelled">Cancelled</option>
             </select>
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-600">Payment</span>
+          </FilterField>
+          <FilterField label="Payment">
             <select className={inputClass} aria-label="Payment status" value={filters.paymentStatus} onChange={set('paymentStatus')}>
               <option value="">Any payment</option>
               <option value="unpaid">Unpaid</option>
               <option value="partial">Partial</option>
               <option value="paid">Paid</option>
             </select>
-          </label>
+          </FilterField>
           {filtered && (
             <div className="col-span-2 flex items-end md:col-span-1">
               <Button
@@ -230,7 +205,7 @@ export default function Reservations() {
           rows={items}
           rowHref={(r) => `/reservations/${r._id}`}
           columns={[
-            { key: 'code', header: 'Code', nowrap: true, cls: 'hidden lg:table-cell', cell: (r) => <span className="num font-semibold">{r.reservationCode}</span> },
+            { key: 'code', header: 'Code', nowrap: true, lgOnly: true, cell: (r) => <span className="num font-semibold">{r.reservationCode}</span> },
             { key: 'customer', header: 'Customer', link: true, card: 'title', cell: (r) => (
               <>
                 <span className="font-semibold">{r.customer?.fullName}</span>
@@ -243,7 +218,7 @@ export default function Reservations() {
                 <span className="block text-xs text-slate-500 lg:hidden">{hourLabel(r.startHour)}–{hourLabel(r.endHour)}</span>
               </>
             ) },
-            { key: 'time', header: 'Time', nowrap: true, cls: 'hidden lg:table-cell', cell: (r) => `${hourLabel(r.startHour)}–${hourLabel(r.endHour)}` },
+            { key: 'time', header: 'Time', nowrap: true, lgOnly: true, cell: (r) => `${hourLabel(r.startHour)}–${hourLabel(r.endHour)}` },
             { key: 'court', header: 'Court', nowrap: true, cell: (r) => r.court?.name },
             { key: 'status', header: 'Status', nowrap: true, cell: (r) => <StatusBadge status={r.status} /> },
             { key: 'payment', header: 'Payment', nowrap: true, card: 'title', cell: (r) => <PaymentBadge r={r} /> },

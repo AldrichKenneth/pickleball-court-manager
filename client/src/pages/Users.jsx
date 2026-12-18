@@ -9,6 +9,7 @@ import { errorText, useToast } from '@/components/Toast';
 import { Badge, Button, DataTable, EmptyState, ErrorState, Field, Loading, Modal, PageHeader, inputClass } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { formatShort } from '@/lib/dates';
+import { Plus } from 'lucide-react';
 
 const password = z.string().min(8, 'Use at least 8 characters.').max(72, 'Use at most 72 characters.');
 const createSchema = z.object({
@@ -158,29 +159,33 @@ export default function Users() {
   const items = data?.items ?? [];
   const close = () => setModal(null);
 
+  // The same three buttons, in the same places, on every row. Your own row cannot be switched off, so it keeps
+  // an empty slot there and the buttons above and below still line up.
   const actions = (u) => {
     const isSelf = u._id === me?._id;
     return (
-      <div className="flex items-center gap-1">
-        <Button variant="ghost" onClick={() => setModal({ kind: 'edit', user: u })}>Edit</Button>
-        <Button variant="ghost" onClick={() => setModal({ kind: 'reset', user: u })}>Reset password</Button>
-        {!isSelf && (
+      <>
+        <Button variant="secondary" onClick={() => setModal({ kind: 'edit', user: u })}>Edit</Button>
+        <Button variant="secondary" onClick={() => setModal({ kind: 'reset', user: u })}>Reset password</Button>
+        {isSelf ? (
+          <span aria-hidden="true" className="hidden w-28 md:block" />
+        ) : (
           <Button
-            variant="ghost"
-            className={u.isActive ? '!text-red-700 hover:!bg-red-50' : ''}
+            variant={u.isActive ? 'dangerOutline' : 'secondary'}
+            className="w-28"
             disabled={setActive.isPending}
             onClick={() => (u.isActive ? window.confirm(`Switch off ${u.name}? They will be logged out right away.`) && setActive.mutate({ u, isActive: false }) : setActive.mutate({ u, isActive: true }))}
           >
             {u.isActive ? 'Switch off' : 'Switch on'}
           </Button>
         )}
-      </div>
+      </>
     );
   };
 
   return (
     <div>
-      <PageHeader title="Users" action={<Button size="lg" onClick={() => setModal({ kind: 'create' })}>+ Add user</Button>} />
+      <PageHeader title="Users" action={<Button size="lg" icon={Plus} onClick={() => setModal({ kind: 'create' })}>Add user</Button>} />
       <p className="-mt-2 mb-4 max-w-2xl text-sm text-slate-600 md:-mt-4">
         People who can log in. Switching someone off logs them out straight away and keeps everything they did on record.
       </p>
@@ -208,10 +213,10 @@ export default function Users() {
                 </span>
               ),
             },
-            { key: 'username', header: 'Username', cls: 'max-lg:md:hidden', cell: (u) => u.username },
+            { key: 'username', header: 'Username', lgOnly: true, cell: (u) => u.username },
             { key: 'role', header: 'Role', card: 'title', cell: (u) => <Badge tone={u.role === 'admin' ? 'green' : 'slate'}>{u.role === 'admin' ? 'Admin' : 'Staff'}</Badge> },
             { key: 'status', header: 'Status', card: 'title', cell: (u) => <Badge tone={u.isActive ? 'green' : 'red'}>{u.isActive ? 'Active' : 'Off'}</Badge> },
-            { key: 'added', header: 'Added', nowrap: true, cls: 'max-lg:md:hidden', cell: (u) => (u.createdAt ? formatShort(u.createdAt.slice(0, 10)) : '-') },
+            { key: 'added', header: 'Added', nowrap: true, lgOnly: true, cell: (u) => (u.createdAt ? formatShort(u.createdAt.slice(0, 10)) : '-') },
           ]}
         />
       )}

@@ -1,4 +1,4 @@
-import { useId, useRef, useSyncExternalStore } from 'react';
+import { useId, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 // Tiny shared building blocks styled with Tailwind. You can swap these for shadcn/ui components later
 // (run `npx shadcn@latest init` in this folder) without touching the pages much.
 import { useEffect } from 'react';
@@ -14,6 +14,9 @@ const buttonStyles = {
     'bg-white text-navy-900 ring-1 ring-inset ring-slate-300 shadow-[0_1px_2px_rgb(14_26_61/0.08),0_3px_8px_rgb(14_26_61/0.08)] hover:bg-slate-50 hover:shadow-[0_1px_2px_rgb(14_26_61/0.1),0_5px_12px_rgb(14_26_61/0.12)] active:bg-slate-100 active:shadow-sm',
   danger:
     'bg-red-700 text-white shadow-[0_1px_2px_rgb(14_26_61/0.16),0_4px_10px_rgb(185_28_28/0.25)] hover:bg-red-800 active:shadow-sm',
+  // Destructive but not the main action of the screen (Delete, Cancel reservation, Switch off): outlined in red.
+  dangerOutline:
+    'bg-white text-red-800 ring-1 ring-inset ring-red-300 shadow-[0_1px_2px_rgb(14_26_61/0.08),0_3px_8px_rgb(14_26_61/0.08)] hover:bg-red-50 hover:ring-red-400 active:bg-red-100 active:shadow-sm',
   ghost: 'text-navy-700 hover:bg-slate-100 active:bg-slate-200',
 };
 const buttonBase =
@@ -24,8 +27,14 @@ const buttonBase =
 const sizes = { md: '', lg: 'min-h-12 px-6 text-base pointer-coarse:min-h-12' };
 export const buttonClass = (variant = 'primary', extra = '', size = 'md') => `${buttonBase} ${buttonStyles[variant]} ${sizes[size]} ${extra}`;
 
-export function Button({ variant = 'primary', size = 'md', className = '', ...props }) {
-  return <button className={buttonClass(variant, className, size)} {...props} />;
+// `icon` (a lucide icon) goes before the words, sized to the button. Every screen's main action uses size 'lg' with an icon.
+export function Button({ variant = 'primary', size = 'md', icon: Icon, className = '', children, ...props }) {
+  return (
+    <button className={buttonClass(variant, className, size)} {...props}>
+      {Icon && <Icon size={size === 'lg' ? 20 : 17} strokeWidth={2.25} aria-hidden="true" className="shrink-0" />}
+      {children}
+    </button>
+  );
 }
 
 export function Field({ label, error, hint, children }) {
@@ -39,8 +48,10 @@ export function Field({ label, error, hint, children }) {
   );
 }
 
+// Inputs and selects get a fixed height (not just a minimum): Windows draws a <select> shorter than a date input
+// otherwise, and a row of filters stops lining up.
 export const inputClass =
-  'min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-navy-900 outline-none placeholder:text-slate-400 pointer-coarse:min-h-11 pointer-coarse:text-base focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 disabled:bg-slate-50 disabled:text-slate-500';
+  '[&:is(input,select)]:h-10 pointer-coarse:[&:is(input,select)]:h-11 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-navy-900 outline-none placeholder:text-slate-400 pointer-coarse:min-h-11 pointer-coarse:text-base focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 disabled:bg-slate-50 disabled:text-slate-500';
 
 // A small status pill. The words carry the meaning; the colour only backs them up.
 export function Badge({ tone = 'slate', children }) {
@@ -121,6 +132,76 @@ export function PageHeader({ title, action, sub }) {
         {sub && <p className="mt-0.5 text-sm text-slate-600">{sub}</p>}
       </div>
       {action}
+    </div>
+  );
+}
+
+// A filter's small label over its control. The same everywhere filters appear (Reservations, Reports).
+export function FilterField({ label, className = '', children }) {
+  return (
+    <label className={`block min-w-0 ${className}`}>
+      <span className="mb-1.5 block text-xs font-semibold text-slate-600">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+// The white card that holds a screen's filters.
+export const filterCardClass = 'mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-card md:p-5';
+
+// One row of tabs, the same on every screen that has them (Reservations, Reports).
+//   tabs: [{ key, label, count?, countTestId? }]   value / onChange: the open tab.
+// Arrow keys, Home and End move between tabs. On a phone, when the tabs do not fit, the row slides sideways and keeps
+// the open tab in view; on tablets and up it never scrolls (no stray scrollbar).
+export function Tabs({ tabs, value, onChange, label, idPrefix, panelId }) {
+  const refs = useRef([]);
+  const index = tabs.findIndex((t) => t.key === value);
+  const countKey = tabs.map((t) => t.count ?? '').join();
+  useLayoutEffect(() => {
+    const el = refs.current[index];
+    const box = el?.parentElement;
+    if (!box || box.scrollWidth <= box.clientWidth) return;
+    const left = el.getBoundingClientRect().left - box.getBoundingClientRect().left + box.scrollLeft;
+    if (left + el.offsetWidth > box.scrollLeft + box.clientWidth - 16) box.scrollLeft = left + el.offsetWidth - box.clientWidth + 16;
+    else if (left < box.scrollLeft + 16) box.scrollLeft = Math.max(left - 16, 0);
+  }, [index, countKey]);
+  const onKeyDown = (e) => {
+    const next = { ArrowRight: (index + 1) % tabs.length, ArrowLeft: (index - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    onChange(tabs[next].key);
+    refs.current[next]?.focus();
+  };
+  return (
+    <div
+      role="tablist"
+      aria-label={label}
+      onKeyDown={onKeyDown}
+      className="-mx-4 mb-6 flex overflow-x-auto overflow-y-hidden px-4 shadow-[inset_0_-1px_0_var(--color-slate-200)] [scrollbar-width:none] md:mx-0 md:gap-1 md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden"
+    >
+      {tabs.map((t, i) => (
+        <button
+          key={t.key}
+          ref={(el) => (refs.current[i] = el)}
+          role="tab"
+          type="button"
+          id={`${idPrefix}-${t.key}`}
+          aria-selected={value === t.key}
+          aria-controls={panelId}
+          tabIndex={value === t.key ? 0 : -1}
+          onClick={() => onChange(t.key)}
+          className={`inline-flex h-12 shrink-0 items-center whitespace-nowrap border-b-[3px] px-3 text-sm font-semibold transition-colors min-[420px]:px-4 ${
+            value === t.key ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-600 hover:text-navy-900'
+          }`}
+        >
+          {t.label}
+          {t.count > 0 && (
+            <span className="num ml-2 rounded-full bg-[#fff1cc] px-2 py-0.5 text-xs font-bold text-[#5a3b00]" data-testid={t.countTestId}>
+              {t.count}
+            </span>
+          )}
+        </button>
+      ))}
     </div>
   );
 }
@@ -218,37 +299,57 @@ export function useMediaQuery(query) {
 
 // A list that is a table on tablets and up, and a stack of cards on phones (a table of 6+ columns cannot be read
 // on 360px without sliding sideways, and the actions end up off-screen).
-//   columns: [{ key, header, cell: (row) => node, align?: 'right', nowrap?, card?: 'title' | 'meta' | 'hide' }]
+//   columns: [{ key, header, cell: (row) => node, align?: 'right', nowrap?, strong?, wide?: true, lgOnly?: true,
+//               card?: 'title' | 'meta' | 'hide' }]
 //            card 'title': shown in the top line of the card (the first at the left, others at the right);
 //            card 'meta' (default): a small "label / value" pair; 'hide': table only.
-//   onRowClick(row): the whole row opens something.   actions(row): buttons for each row.
+//            lgOnly: left out of the table below 1024px (the cell's content is then shown under another one).
+//   rowHref(row) or onRowClick(row): the whole row opens something.   actions(row): buttons for each row.
 // One table for the whole app. The rules every table follows:
-//   - numbers (align: 'right') are right-aligned, packed against the right edge in tabular figures, header included;
-//   - text and badges are left-aligned and take the room that is left;
-//   - a table whose rows open something gets `rowHref`: the whole row is clickable and the first cell (or the column marked `link`) is a real link,
-//     so keyboards, screen readers and "open in new tab" work too. Columns can also set `strong` (bold) or `cls`.
-export function DataTable({ columns, rows, rowKey = (r) => r._id, onRowClick, rowHref, actions, rowClass, bordered = true, pad = 'px-4 py-3', testId }) {
+//   - every column gets the same share of the width (a column can ask to be twice as wide with `wide`);
+//   - numbers (align: 'right') are right-aligned in tabular figures, header included; text and badges are left-aligned;
+//   - cells have the same padding everywhere, with a little more at the table's outer edges;
+//   - row buttons sit in a last column of their own, packed against the right edge;
+//   - with `rowHref` the whole row is clickable and the first cell (or the column marked `link`) is a real link,
+//     so keyboards, screen readers and "open in new tab" work too.
+export function DataTable({ columns: allColumns, rows, rowKey = (r) => r._id, onRowClick, rowHref, actions, rowClass, bordered = true, testId }) {
   const wide = useMediaQuery('(min-width: 768px)');
+  const large = useMediaQuery('(min-width: 1024px)');
   const navigate = useNavigate();
   const frame = bordered ? 'overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card' : '';
   const hasActions = Boolean(actions);
-  const numeric = (c) => (c.align === 'right' ? 'w-px whitespace-nowrap text-right num' : '');
   const clickable = Boolean(onRowClick || rowHref);
-  const linkAt = Math.max(0, columns.findIndex((c) => c.link)); // the cell holding the real link (default: the first)
   const open = (r) => (rowHref ? navigate(rowHref(r)) : onRowClick(r));
 
   if (wide) {
+    const columns = allColumns.filter((c) => large || !c.lgOnly);
+    const linkAt = Math.max(0, columns.findIndex((c) => c.link)); // the cell holding the real link (default: the first)
+    const shares = columns.reduce((n, c) => n + (c.wide ? 2 : 1), 0);
+    const last = columns.length - 1;
+    // Same padding in every cell; the first and last get a little more so nothing hugs the table's border.
+    const pad = (i) => `py-3.5 ${i === 0 ? 'pl-6 pr-4' : i === last && !hasActions ? 'pl-4 pr-6' : 'px-4'}`;
+    const numeric = (c) => (c.align === 'right' ? 'text-right num' : '');
     return (
       <div className={`${frame} overflow-x-auto`} data-testid={testId}>
         <table className="w-full text-left text-sm">
+          <colgroup>
+            {columns.map((c) => (
+              <col key={c.key} style={{ width: `${((c.wide ? 2 : 1) / shares) * 100}%` }} />
+            ))}
+            {hasActions && <col style={{ width: '1px' }} />}
+          </colgroup>
           <thead className={`${bordered ? 'bg-slate-50' : ''} border-b border-slate-200 text-xs font-semibold text-slate-500`}>
             <tr>
-              {columns.map((c) => (
-                <th key={c.key} scope="col" className={`${pad} font-semibold ${numeric(c)} ${c.cls ?? ''}`}>
+              {columns.map((c, i) => (
+                <th key={c.key} scope="col" className={`${pad(i)} whitespace-nowrap font-semibold ${numeric(c)}`}>
                   {c.header}
                 </th>
               ))}
-              {hasActions && <th className={pad} />}
+              {hasActions && (
+                <th scope="col" className="py-3.5 pl-4 pr-6">
+                  <span className="sr-only">Actions</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -261,7 +362,7 @@ export function DataTable({ columns, rows, rowKey = (r) => r._id, onRowClick, ro
                 onKeyDown={onRowClick && !rowHref ? (e) => e.target === e.currentTarget && e.key === 'Enter' && onRowClick(r) : undefined}
               >
                 {columns.map((c, i) => (
-                  <td key={c.key} className={`${pad} ${numeric(c)} ${c.nowrap ? 'whitespace-nowrap' : ''} ${c.strong ? 'font-bold text-navy-900' : ''} ${c.cls ?? ''}`}>
+                  <td key={c.key} className={`${pad(i)} align-middle ${numeric(c)} ${c.nowrap || c.align === 'right' ? 'whitespace-nowrap' : ''} ${c.strong ? 'font-bold text-navy-900' : ''}`}>
                     {rowHref && i === linkAt ? (
                       <Link to={rowHref(r)} onClick={(e) => e.stopPropagation()} className="-m-1 block rounded p-1 hover:underline">
                         {c.cell(r)}
@@ -271,7 +372,11 @@ export function DataTable({ columns, rows, rowKey = (r) => r._id, onRowClick, ro
                     )}
                   </td>
                 ))}
-                {hasActions && <td className={`${pad} space-x-2 whitespace-nowrap text-right`}>{actions(r)}</td>}
+                {hasActions && (
+                  <td className="whitespace-nowrap py-3 pl-4 pr-6">
+                    <div className="flex items-center justify-end gap-2">{actions(r)}</div>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -280,8 +385,8 @@ export function DataTable({ columns, rows, rowKey = (r) => r._id, onRowClick, ro
     );
   }
 
-  const titles = columns.filter((c) => c.card === 'title');
-  const metas = columns.filter((c) => !c.card || c.card === 'meta');
+  const titles = allColumns.filter((c) => c.card === 'title');
+  const metas = allColumns.filter((c) => !c.card || c.card === 'meta');
   return (
     <ul className={`${frame} divide-y divide-slate-100`} data-testid={testId}>
       {rows.map((r) => {
@@ -322,7 +427,7 @@ export function DataTable({ columns, rows, rowKey = (r) => r._id, onRowClick, ro
             ) : (
               <div className="px-4 py-3">{body}</div>
             )}
-            {hasActions && <div className="flex flex-wrap justify-end gap-1 px-2 pb-2">{actions(r)}</div>}
+            {hasActions && <div className="flex flex-wrap justify-end gap-2 px-4 pb-3.5">{actions(r)}</div>}
           </li>
         );
       })}

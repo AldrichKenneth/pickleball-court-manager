@@ -14,8 +14,7 @@ export function WalkInButton({ pending, className = '', ...props }) {
 
 export function NewReservationButton({ className = '', ...props }) {
   return (
-    <Button size="lg" className={className} {...props}>
-      <Plus size={20} strokeWidth={2.25} aria-hidden="true" />
+    <Button size="lg" icon={Plus} className={className} {...props}>
       New reservation
     </Button>
   );

@@ -5,8 +5,9 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link } from 'react-router';
+import { Plus } from 'lucide-react';
 import { get, post, put, del } from '@/api/client';
-import { Button, DataTable, EmptyState, ErrorState, Field, Loading, Modal, PageHeader, Pagination, inputClass } from '@/components/ui';
+import { Button, DataTable, EmptyState, ErrorState, Field, FilterField, Loading, Modal, PageHeader, Pagination, filterCardClass, inputClass } from '@/components/ui';
 import { errorText, useToast } from '@/components/Toast';
 
 const LIMIT = 10;
@@ -133,16 +134,20 @@ export default function Customers() {
 
   return (
     <div>
-      <PageHeader title="Customers" action={<Button size="lg" onClick={() => setEditing({})}>Add customer</Button>} />
+      <PageHeader title="Customers" action={<Button size="lg" icon={Plus} onClick={() => setEditing({})}>Add customer</Button>} />
 
-      <input
-        type="search"
-        className={`${inputClass} mb-4 md:max-w-md`}
-        placeholder="Search by name or contact number"
-        value={searchText}
-        onChange={(e) => setSearchText(e.target.value)}
-        aria-label="Search customers"
-      />
+      <div className={filterCardClass}>
+        <FilterField label="Search" className="md:max-w-sm">
+          <input
+            type="search"
+            className={inputClass}
+            placeholder="Name or contact number"
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            aria-label="Search customers"
+          />
+        </FilterField>
+      </div>
 
       {isLoading && <Loading />}
       {error && <ErrorState error={error} />}
@@ -187,21 +192,21 @@ export default function Customers() {
               cell: (c) => (
                 <>
                   <span className="num">{c.contactNumber}</span>
-                  {c.email && <span className="block break-all text-slate-600 xl:hidden">{c.email}</span>}
+                  {c.email && <span className="block break-all text-slate-600 lg:hidden">{c.email}</span>}
                 </>
               ),
             },
-            { key: 'email', header: 'Email', card: 'hide', cls: 'hidden xl:table-cell', cell: (c) => <span className="text-slate-600">{c.email || '–'}</span> },
+            { key: 'email', header: 'Email', card: 'hide', lgOnly: true, cell: (c) => <span className="text-slate-600">{c.email || '–'}</span> },
             // Notes fill the room the other columns leave and wrap to as many lines as they need (120 characters at most).
-            { key: 'notes', header: 'Notes', card: 'hide', cell: (c) => <span className="block min-w-[10rem] whitespace-normal break-words text-slate-600">{c.notes || '–'}</span> },
+            { key: 'notes', header: 'Notes', card: 'hide', wide: true, cell: (c) => <span className="block whitespace-normal break-words text-slate-600">{c.notes || '–'}</span> },
             { key: 'bookings', header: 'Bookings', align: 'right', strong: true, cell: (c) => c.bookingCount ?? 0 },
           ]}
           actions={(c) => (
             <>
-              <Button variant="ghost" onClick={() => setEditing(c)}>
+              <Button variant="secondary" onClick={() => setEditing(c)}>
                 Edit
               </Button>
-              <Button variant="ghost" onClick={() => window.confirm(`Remove ${c.fullName}? Their booking history is kept.`) && remove.mutate(c._id)}>
+              <Button variant="dangerOutline" onClick={() => window.confirm(`Remove ${c.fullName}? Their booking history is kept.`) && remove.mutate(c._id)}>
                 Remove
               </Button>
             </>

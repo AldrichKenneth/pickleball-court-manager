@@ -160,3 +160,63 @@ h3 {
     min-height: 0;
   }
 }
+
+/* Dashboard cards that open a screen. Researched pattern: move only with transform, and fade a ready-made deeper
+   shadow in with opacity (a pseudo-element) instead of animating box-shadow, which repaints every frame and stutters.
+   A short ease-out ("starts quick, settles gently") over 220ms, a 2px lift, a quick press-down on click.
+   Only on devices that can hover; with reduced motion the card does not move, the shadow and border still fade. */
+@layer components {
+  .stat-card {
+    --stat-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    transition:
+      transform 220ms var(--stat-ease),
+      border-color 220ms var(--stat-ease);
+  }
+  .stat-card::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow:
+      0 2px 4px rgb(14 26 61 / 0.04),
+      0 14px 30px -8px rgb(14 26 61 / 0.18);
+    opacity: 0;
+    transition: opacity 220ms var(--stat-ease);
+  }
+  .stat-card .stat-arrow {
+    transition:
+      transform 220ms var(--stat-ease),
+      color 220ms var(--stat-ease);
+  }
+  @media (hover: hover) {
+    .stat-card:hover {
+      transform: translateY(-2px);
+      border-color: color-mix(in srgb, var(--color-brand-500) 45%, transparent);
+    }
+    .stat-card:hover::after {
+      opacity: 1;
+    }
+    .stat-card:hover .stat-arrow {
+      transform: translate(2px, -2px);
+      color: var(--color-brand-600);
+    }
+  }
+  .stat-card:active {
+    transform: translateY(0) scale(0.99);
+    transition-duration: 90ms;
+  }
+  .stat-card:active::after {
+    opacity: 0.5;
+    transition-duration: 90ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .stat-card,
+    .stat-card:hover,
+    .stat-card:active,
+    .stat-card .stat-arrow,
+    .stat-card:hover .stat-arrow {
+      transform: none;
+    }
+  }
+}

@@ -1,12 +1,12 @@
 // Reports: Revenue (money collected), Utilization (hours booked), Unpaid and Refunds due. Pick a tab with ?tab=.
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { get } from '@/api/client';
 import { ChartTable, RevenueChart, UtilizationRows } from '@/components/charts';
 import ExportButton from '@/components/ExportButton';
 import { useUnpaidReport } from '@/components/shell/hooks';
-import { Badge, DataTable, EmptyState, ErrorState, Loading, PageHeader, hourLabel, inputClass, peso } from '@/components/ui';
+import { Badge, DataTable, EmptyState, ErrorState, FilterField, Loading, PageHeader, Tabs, filterCardClass, hourLabel, inputClass, peso } from '@/components/ui';
 import { addDays, firstOfMonth, formatDate, formatDay, formatMonth, formatShort, manilaToday } from '@/lib/dates';
 
 const TABS = [
@@ -63,14 +63,19 @@ function SummaryStrip({ items }) {
   );
 }
 
+// Date range for Revenue and Utilization: quick presets, then the exact dates (and, for revenue, day or month totals).
+// Same card, labels and control heights as the filters on Reservations.
 function Filters({ range, setRange, showGroup }) {
   const today = manilaToday();
   const list = presets(today);
   const active = list.find((p) => p.from === range.from && p.to === range.to)?.key;
-  const small = 'mb-1 block text-xs font-semibold text-slate-600';
   return (
-    <div className="mb-5 space-y-3" data-testid="report-filters">
-      <div className="-mx-4 -my-1 flex gap-2 overflow-x-auto px-4 py-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0" role="group" aria-label="Date range presets">
+    <div className={filterCardClass} data-testid="report-filters">
+      <div
+        className="-mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden"
+        role="group"
+        aria-label="Date range presets"
+      >
         {list.map((p) => (
           <button
             key={p.key}
@@ -78,30 +83,27 @@ function Filters({ range, setRange, showGroup }) {
             onClick={() => setRange((r) => ({ ...r, from: p.from, to: p.to, groupBy: p.groupBy }))}
             aria-pressed={active === p.key}
             className={`h-10 shrink-0 rounded-full px-4 text-sm font-semibold transition-colors pointer-coarse:h-11 ${
-              active === p.key ? 'bg-navy-900 text-white' : 'bg-white text-navy-900 ring-1 ring-slate-300 hover:bg-slate-50'
+              active === p.key ? 'bg-navy-900 text-white' : 'bg-white text-navy-900 ring-1 ring-inset ring-slate-300 hover:bg-slate-50'
             }`}
           >
             {p.label}
           </button>
         ))}
       </div>
-      <div className={`grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end`}>
-        <label className="block">
-          <span className={small}>From</span>
-          <input type="date" aria-label="From date" className={`${inputClass} sm:!w-auto`} value={range.from} max={range.to} onChange={(e) => e.target.value && setRange((r) => ({ ...r, from: e.target.value }))} />
-        </label>
-        <label className="block">
-          <span className={small}>To</span>
-          <input type="date" aria-label="To date" className={`${inputClass} sm:!w-auto`} value={range.to} min={range.from} onChange={(e) => e.target.value && setRange((r) => ({ ...r, to: e.target.value }))} />
-        </label>
+      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 md:grid-cols-[repeat(3,minmax(0,12.5rem))] md:gap-4">
+        <FilterField label="From">
+          <input type="date" aria-label="From date" className={inputClass} value={range.from} max={range.to} onChange={(e) => e.target.value && setRange((r) => ({ ...r, from: e.target.value }))} />
+        </FilterField>
+        <FilterField label="To">
+          <input type="date" aria-label="To date" className={inputClass} value={range.to} min={range.from} onChange={(e) => e.target.value && setRange((r) => ({ ...r, to: e.target.value }))} />
+        </FilterField>
         {showGroup && (
-          <label className="col-span-2 block sm:col-auto">
-            <span className={small}>Group by</span>
-            <select aria-label="Group by" className={`${inputClass} sm:!w-auto`} value={range.groupBy} onChange={(e) => setRange((r) => ({ ...r, groupBy: e.target.value }))}>
+          <FilterField label="Group by" className="col-span-2 md:col-span-1">
+            <select aria-label="Group by" className={inputClass} value={range.groupBy} onChange={(e) => setRange((r) => ({ ...r, groupBy: e.target.value }))}>
               <option value="day">Day</option>
               <option value="month">Month</option>
             </select>
-          </label>
+          </FilterField>
         )}
       </div>
     </div>
@@ -199,7 +201,7 @@ function UtilizationTab({ range }) {
 }
 
 // Unpaid and refund lists. A table on tablets and up, a stack of cards on phones; either way a row opens the reservation.
-// Words and badges sit on the left, the money columns are packed together on the right.
+// Every column gets the same width (the shared table rule); the date always shows, with a "Today" or "Overdue" badge under it.
 function BookingTable({ items, today, showBalance = true, amountLabel = 'Balance', amountOf }) {
   return (
     <DataTable
@@ -222,14 +224,15 @@ function BookingTable({ items, today, showBalance = true, amountLabel = 'Balance
           header: 'Date',
           nowrap: true,
           cell: (r) => (
-            <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-              {r.date === today ? 'Today' : formatDate(r.date)}
+            <span className="flex flex-col items-start gap-1">
+              <span className="whitespace-nowrap">{formatDate(r.date)}</span>
+              <span className="num hidden text-xs font-normal text-slate-500 md:max-lg:block">{hourLabel(r.startHour)}–{hourLabel(r.endHour)}</span>
+              {r.date === today && <Badge tone="green">Today</Badge>}
               {r.overdue && <Badge tone="red">Overdue</Badge>}
-              <span className="num hidden basis-full text-xs font-normal text-slate-500 md:max-lg:block">{hourLabel(r.startHour)}–{hourLabel(r.endHour)}</span>
             </span>
           ),
         },
-        { key: 'time', header: 'Time', nowrap: true, cls: 'max-lg:md:hidden', cell: (r) => `${hourLabel(r.startHour)}–${hourLabel(r.endHour)}` },
+        { key: 'time', header: 'Time', nowrap: true, lgOnly: true, cell: (r) => `${hourLabel(r.startHour)}–${hourLabel(r.endHour)}` },
         { key: 'court', header: 'Court', nowrap: true, cell: (r) => r.court?.name },
         ...(showBalance
           ? [
@@ -317,58 +320,15 @@ export default function Reports() {
   const { data: unpaid } = useUnpaid(); // for the count on the Refunds due tab
   const refundCount = unpaid?.refundsDue.count ?? 0;
   const unpaidCount = unpaid?.count ?? 0;
-  const counts = { unpaid: unpaidCount, refunds: refundCount };
-  const tabs = useRef([]);
-  // On a phone the strip scrolls sideways: keep the chosen tab in view.
-  useEffect(() => {
-    const el = tabs.current[TABS.findIndex((t) => t.key === tab)];
-    const box = el?.parentElement;
-    if (!box) return;
-    // Bring the chosen tab fully into view, with the strip's own side padding.
-    const left = el.getBoundingClientRect().left - box.getBoundingClientRect().left + box.scrollLeft;
-    if (left + el.offsetWidth > box.scrollLeft + box.clientWidth - 16) box.scrollLeft = left + el.offsetWidth - box.clientWidth + 16;
-    else if (left < box.scrollLeft + 16) box.scrollLeft = Math.max(left - 16, 0);
-  }, [tab, unpaidCount, refundCount]);
-
   const pick = (key) => setParams(key === 'revenue' ? {} : { tab: key }, { replace: true });
-  // Arrow keys, Home and End move between the tabs (and open them), as a tab list should.
-  const onKeyDown = (e) => {
-    const i = TABS.findIndex((t) => t.key === tab);
-    const next = { ArrowRight: (i + 1) % TABS.length, ArrowLeft: (i - 1 + TABS.length) % TABS.length, Home: 0, End: TABS.length - 1 }[e.key];
-    if (next === undefined) return;
-    e.preventDefault();
-    pick(TABS[next].key);
-    tabs.current[next]?.focus();
-  };
+  const tabList = TABS.map((t) =>
+    t.key === 'unpaid' ? { ...t, count: unpaidCount, countTestId: 'unpaid-count' } : t.key === 'refunds' ? { ...t, count: refundCount, countTestId: 'refund-count' } : t,
+  );
 
   return (
     <div>
       <PageHeader title="Reports" action={<ExportButton key={tab} {...exportFor(tab, range, today)} />} />
-      <div role="tablist" aria-label="Reports" onKeyDown={onKeyDown} className="-mx-4 mb-5 flex gap-0 min-[420px]:gap-1 overflow-x-auto border-b border-slate-200 px-4 md:mx-0 md:px-0">
-        {TABS.map((t, i) => (
-          <button
-            key={t.key}
-            ref={(el) => (tabs.current[i] = el)}
-            role="tab"
-            type="button"
-            id={`report-tab-${t.key}`}
-            aria-selected={tab === t.key}
-            aria-controls="report-panel"
-            tabIndex={tab === t.key ? 0 : -1}
-            onClick={() => pick(t.key)}
-            className={`-mb-px inline-flex min-h-12 shrink-0 items-center whitespace-nowrap border-b-[3px] px-2.5 text-sm min-[420px]:px-4 font-semibold transition-colors ${
-              tab === t.key ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-600 hover:text-navy-900'
-            }`}
-          >
-            {t.label}
-            {counts[t.key] > 0 && (
-              <span className="ml-2 rounded-full bg-[#fff1cc] px-2 py-0.5 text-xs font-bold text-[#5a3b00]" data-testid={t.key === 'refunds' ? 'refund-count' : 'unpaid-count'}>
-                {counts[t.key]}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
+      <Tabs tabs={tabList} value={tab} onChange={pick} label="Reports" idPrefix="report-tab" panelId="report-panel" />
 
       <div role="tabpanel" id="report-panel" aria-labelledby={`report-tab-${tab}`}>
         {(tab === 'revenue' || tab === 'utilization') && <Filters range={range} setRange={setRange} showGroup={tab === 'revenue'} />}

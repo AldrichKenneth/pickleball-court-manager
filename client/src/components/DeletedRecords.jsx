@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { get } from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
-import { EmptyState, ErrorState, Loading, Pagination, hourLabel, peso } from '@/components/ui';
+import { DataTable, EmptyState, ErrorState, Loading, Pagination, hourLabel, peso } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
 
 const LIMIT = 10;
@@ -24,32 +24,56 @@ export default function DeletedRecords() {
 
   return (
     <section aria-label="Deleted records" data-testid="deleted-records">
-      <p className="mb-3 max-w-2xl text-sm text-slate-600">
+      <p className="mb-4 max-w-2xl text-sm text-slate-600">
         Reservations that were deleted for good, with who removed them, when and why. The money on them is no longer in any report.
       </p>
       {isLoading && <Loading />}
       {error && <ErrorState error={error} />}
       {!isLoading && !error && items.length === 0 && <EmptyState>Nothing has been deleted.</EmptyState>}
       {items.length > 0 && (
-        <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card" data-testid="deleted-list">
-          {items.map((d) => (
-            <li key={d._id} className="px-4 py-3 text-sm">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                <span className="min-w-0 font-semibold">
-                  <span className="num">{d.reservationCode}</span> · {d.customerName}
-                </span>
-                <span className="num font-bold">{peso(d.amountPaid)} collected</span>
-              </div>
-              <div className="text-slate-600">
-                {formatDate(d.date)} · {hourLabel(d.startHour)}–{hourLabel(d.endHour)} · {d.courtName}
-              </div>
-              <div className="mt-0.5 text-xs text-slate-600">
-                Deleted by {d.deletedByName} on {when(d.deletedAt)}
-                {d.reason ? ` · “${d.reason}”` : ''}
-              </div>
-            </li>
-          ))}
-        </ul>
+        <DataTable
+          testId="deleted-list"
+          rows={items}
+          columns={[
+            { key: 'code', header: 'Code', nowrap: true, lgOnly: true, card: 'hide', cell: (d) => <span className="num font-semibold">{d.reservationCode}</span> },
+            {
+              key: 'customer',
+              header: 'Customer',
+              card: 'title',
+              cell: (d) => (
+                <>
+                  <span className="font-semibold">{d.customerName || '–'}</span>
+                  <span className="num block text-xs text-slate-500 lg:hidden">{d.reservationCode}</span>
+                </>
+              ),
+            },
+            {
+              key: 'booking',
+              header: 'Booking',
+              cell: (d) => (
+                <>
+                  <span className="whitespace-nowrap">{formatDate(d.date)}</span>
+                  <span className="num block whitespace-nowrap text-xs text-slate-500">
+                    {hourLabel(d.startHour)}–{hourLabel(d.endHour)} · {d.courtName}
+                  </span>
+                </>
+              ),
+            },
+            {
+              key: 'deleted',
+              header: 'Deleted',
+              cell: (d) => (
+                <>
+                  <span className="font-medium">{d.deletedByName || '–'}</span>
+                  <span className="block whitespace-nowrap text-xs text-slate-500">{when(d.deletedAt)}</span>
+                </>
+              ),
+            },
+            { key: 'reason', header: 'Reason', wide: true, cell: (d) => <span className="block break-words text-slate-600">{d.reason || '–'}</span> },
+            { key: 'total', header: 'Total', align: 'right', lgOnly: true, cell: (d) => peso(d.totalAmount) },
+            { key: 'paid', header: 'Collected', align: 'right', strong: true, card: 'title', cell: (d) => peso(d.amountPaid) },
+          ]}
+        />
       )}
       <Pagination page={page} limit={LIMIT} total={data?.total ?? 0} onChange={setPage} />
     </section>

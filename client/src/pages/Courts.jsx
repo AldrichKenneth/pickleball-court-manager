@@ -15,6 +15,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { get, post, put, del } from '@/api/client';
 import { Badge, Button, EmptyState, ErrorState, Field, Loading, Modal, PageHeader, inputClass, peso } from '@/components/ui';
 import { errorText, useToast } from '@/components/Toast';
+import { Plus } from 'lucide-react';
 
 const pesos = z.coerce.number({ error: 'Enter an amount.' }).int('Use whole pesos.').min(0, 'Cannot be negative.');
 const schema = z.object({
@@ -23,10 +24,9 @@ const schema = z.object({
   status: z.enum(['active', 'maintenance']),
   offPeakRate: pesos,
   peakRate: pesos,
-  notes: z.string().trim(),
 });
 
-const blank = { name: '', type: 'outdoor', status: 'active', offPeakRate: 300, peakRate: 400, notes: '' };
+const blank = { name: '', type: 'outdoor', status: 'active', offPeakRate: 300, peakRate: 400 };
 
 function CourtForm({ court, onDone }) {
   const qc = useQueryClient();
@@ -73,9 +73,6 @@ function CourtForm({ court, onDone }) {
           <input className={inputClass} inputMode="numeric" {...register('peakRate')} />
         </Field>
       </div>
-      <Field label="Notes">
-        <input className={inputClass} {...register('notes')} />
-      </Field>
       {serverError && (
         <p role="alert" className="rounded-lg bg-[#fde8e6] p-3 text-sm font-medium text-[#8a1f19]">
           {serverError}
@@ -127,15 +124,19 @@ function Arrow({ dir, disabled, onClick, label }) {
   );
 }
 
-// Rates read as two small tags under the court's name, so the right side is left for Edit and Delete alone.
-const RateTag = ({ label, value }) => (
-  <span className="inline-flex items-baseline gap-1.5 rounded-md bg-slate-50 px-2 py-1 text-xs ring-1 ring-slate-200">
-    <span className="font-medium text-slate-500">{label}</span>
-    <span className="num font-bold text-navy-900">{peso(value)}</span>
-    <span className="font-medium text-slate-500">/hr</span>
-  </span>
+// A rate as a small label over the amount, so the two rates line up in columns from one court to the next.
+const Rate = ({ label, value }) => (
+  <div className="min-w-0">
+    <div className="text-xs font-medium text-slate-500">{label}</div>
+    <div className="whitespace-nowrap text-base">
+      <span className="num font-bold text-navy-900">{peso(value)}</span>
+      <span className="text-sm text-slate-500"> /hr</span>
+    </div>
+  </div>
 );
 
+// Phones and tablets: a card in three rows (order, name and status; the two rates side by side; the buttons).
+// From 1024px: one row of fixed columns (order, court, status, off-peak, peak, buttons) that line up down the list.
 function CourtRow({ court, index, count, canOrder, onMove, onEdit, onDelete }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: court._id,
@@ -146,12 +147,14 @@ function CourtRow({ court, index, count, canOrder, onMove, onEdit, onDelete }) {
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border bg-white p-3 shadow-card ${
+      className={`grid items-center gap-x-4 gap-y-4 rounded-2xl border bg-white p-4 shadow-card lg:grid-cols-[auto_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:gap-x-8 lg:px-5 lg:py-4 ${
+        canOrder ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_auto]'
+      } ${
         isDragging ? 'relative z-10 border-brand-600 shadow-lift' : 'border-slate-200'
       }`}
       data-testid="court-row"
     >
-      {canOrder && (
+      {canOrder ? (
         <div className="flex shrink-0 items-center rounded-xl bg-slate-50 ring-1 ring-slate-200">
           <Grip aria-label={`Drag to move ${court.name}`} {...attributes} {...listeners} />
           <div className="flex">
@@ -159,27 +162,25 @@ function CourtRow({ court, index, count, canOrder, onMove, onEdit, onDelete }) {
             <Arrow dir="down" label={`Move ${court.name} down`} disabled={index === count - 1} onClick={() => onMove(index, index + 1)} />
           </div>
         </div>
+      ) : (
+        <span className="hidden lg:block" />
       )}
-      <div className="min-w-0 flex-1 basis-44">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="truncate text-base font-bold">{court.name}</span>
-          <Badge tone={active ? 'green' : 'amber'}>{active ? 'Active' : 'Maintenance'}</Badge>
-          <span className="text-sm capitalize text-slate-600">{court.type}</span>
-        </div>
-        <div className="mt-2 flex flex-wrap gap-1.5 md:hidden">
-          <RateTag label="Off-peak" value={court.offPeakRate} />
-          <RateTag label="Peak" value={court.peakRate} />
-        </div>
+      <div className="min-w-0">
+        <div className="truncate text-base font-bold text-navy-900">{court.name}</div>
+        <div className="text-sm capitalize text-slate-600">{court.type}</div>
       </div>
-      <div className="hidden shrink-0 items-center gap-1.5 md:flex">
-        <RateTag label="Off-peak" value={court.offPeakRate} />
-        <RateTag label="Peak" value={court.peakRate} />
+      <div className="shrink-0">
+        <Badge tone={active ? 'green' : 'amber'}>{active ? 'Active' : 'Maintenance'}</Badge>
       </div>
-      <div className="flex w-full justify-end gap-2 border-t border-slate-100 pt-2 md:w-auto md:border-0 md:pt-0">
+      <div className="col-span-full grid grid-cols-2 gap-4 lg:contents">
+        <Rate label="Off-peak" value={court.offPeakRate} />
+        <Rate label="Peak" value={court.peakRate} />
+      </div>
+      <div className="col-span-full flex justify-end gap-2 border-t border-slate-100 pt-4 lg:col-span-1 lg:border-0 lg:pt-0">
         <Button variant="secondary" onClick={() => onEdit(court)}>
           Edit
         </Button>
-        <Button variant="secondary" onClick={() => onDelete(court)} className="text-red-800 ring-red-300! hover:bg-red-50">
+        <Button variant="dangerOutline" onClick={() => onDelete(court)}>
           Delete
         </Button>
       </div>
@@ -245,12 +246,12 @@ export default function Courts() {
       <PageHeader
         title="Courts"
         sub={courts.length > 0 ? `${courts.length} ${courts.length === 1 ? 'court' : 'courts'}` : undefined}
-        action={<Button size="lg" onClick={() => setEditing({})}>Add court</Button>}
+        action={<Button size="lg" icon={Plus} onClick={() => setEditing({})}>Add court</Button>}
       />
       {isLoading && <Loading />}
       {error && <ErrorState error={error} />}
       {!isLoading && !error && courts.length === 0 && (
-        <EmptyState action={<Button size="lg" onClick={() => setEditing({})}>Add court</Button>}>No courts yet. Add your first court.</EmptyState>
+        <EmptyState action={<Button size="lg" icon={Plus} onClick={() => setEditing({})}>Add court</Button>}>No courts yet. Add your first court.</EmptyState>
       )}
       {courts.length > 0 && (
         <>

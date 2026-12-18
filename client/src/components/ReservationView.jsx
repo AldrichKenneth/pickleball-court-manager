@@ -27,6 +27,80 @@ const Section = ({ title, action, children }) => (
   </section>
 );
 const Card = ({ children, className = '' }) => <div className={`divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white px-4 ${className}`}>{children}</div>;
+// Consecutive hours at the same rate become one line: "8 AM – 4 PM · 8 hrs × ₱400", so the price reads like a
+// receipt, not a column of identical numbers. When a booking crosses into peak hours it holds two rates: the higher is
+// named Peak and the lower Off-peak (the rates saved on the booking, not today's court rates, which may have changed).
+function rateLines(slots) {
+  const lines = [];
+  for (const s of slots) {
+    const last = lines[lines.length - 1];
+    if (last && last.rate === s.rate && last.end === s.hour) last.end = s.hour + 1;
+    else lines.push({ start: s.hour, end: s.hour + 1, rate: s.rate });
+  }
+  const rates = [...new Set(lines.map((l) => l.rate))];
+  const two = rates.length === 2;
+  return lines.map((l) => ({
+    ...l,
+    hours: l.end - l.start,
+    kind: two ? (l.rate === Math.max(...rates) ? 'Peak' : 'Off-peak') : null,
+  }));
+}
+
+function Receipt({ r, courtTotal }) {
+  const live = r.status !== 'cancelled';
+  const addOnTotal = r.totalAmount - courtTotal;
+  const addOnCount = r.addOns.reduce((n, a) => n + a.qty, 0);
+  const balanceTone = !live ? (r.refundDue > 0 ? 'text-[#8a5a00]' : 'text-navy-900') : r.balance > 0 ? 'text-red-700' : 'text-brand-700';
+  return (
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white text-sm" data-testid="receipt">
+      <div className="space-y-3 px-4 py-3.5">
+        {rateLines(r.slots).map((l) => (
+          <div key={l.start} className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <div className="font-semibold text-navy-900">
+                {hourLabel(l.start)} – {hourLabel(l.end)}
+              </div>
+              <div className="num text-xs text-slate-500">
+                {l.kind ? `${l.kind} · ` : ''}
+                {l.hours} {l.hours === 1 ? 'hr' : 'hrs'} × {peso(l.rate)}
+              </div>
+            </div>
+            <span className="num font-semibold text-navy-900">{peso(l.hours * l.rate)}</span>
+          </div>
+        ))}
+        {addOnTotal > 0 && (
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <div className="font-semibold text-navy-900">Add-ons</div>
+              <div className="text-xs text-slate-500">
+                {addOnCount} {addOnCount === 1 ? 'item' : 'items'}
+              </div>
+            </div>
+            <span className="num font-semibold text-navy-900">{peso(addOnTotal)}</span>
+          </div>
+        )}
+      </div>
+      <div className="flex items-baseline justify-between gap-4 border-t border-slate-200 bg-slate-50 px-4 py-3.5">
+        <span className="text-base font-bold text-navy-900">Total</span>
+        <span className="num text-xl font-extrabold text-navy-900" data-testid="receipt-total">{peso(r.totalAmount)}</span>
+      </div>
+      <div className="space-y-2 border-t border-slate-200 px-4 py-3.5">
+        <div className="flex justify-between gap-4">
+          <span className="text-slate-600">Paid</span>
+          <span className="num font-semibold text-navy-900">{peso(r.amountPaid)}</span>
+        </div>
+        <div className="flex items-baseline justify-between gap-4">
+          <span className="font-bold text-navy-900">{live ? 'Balance' : 'Refund due'}</span>
+          <span className={`num text-base font-extrabold ${balanceTone}`} data-testid="receipt-balance">
+            {peso(live ? r.balance : r.refundDue)}
+            {live && r.balance === 0 && r.totalAmount > 0 && <span className="ml-1.5 text-xs font-bold">Paid in full</span>}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const errorBox = 'rounded-lg bg-[#fde8e6] p-3 text-sm font-medium text-[#8a1f19]';
 const METHOD = { cash: 'Cash', gcash: 'GCash', other: 'Other' };
 const stepBtn = 'flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-lg font-semibold text-navy-900 hover:bg-slate-50 pointer-coarse:h-11 pointer-coarse:w-11';
@@ -280,7 +354,7 @@ export default function ReservationView({ id, onDeleted }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <StatusBadge status={r.status} />
-          <PaymentBadge r={r} />
+          {r.status !== 'cancelled' && <PaymentBadge r={r} />}
         </div>
       </div>
 
@@ -327,27 +401,14 @@ export default function ReservationView({ id, onDeleted }) {
             )}
           </div>
         )}
-        <Card>
-          {r.slots.length > 1
-            ? r.slots.map((s) => (
-                <Row key={s._id} label={`${hourLabel(s.hour)} – ${hourLabel(s.hour + 1)}`}>
-                  {peso(s.rate)}
-                </Row>
-              ))
-            : null}
-          <Row label="Court hours">{peso(courtTotal)}</Row>
-          {r.addOns.length > 0 && <Row label="Add-ons">{peso(r.totalAmount - courtTotal)}</Row>}
-          <Row label="Total" strong>
-            {peso(r.totalAmount)}
-          </Row>
-          <Row label="Paid">{peso(r.amountPaid)}</Row>
-          {live ? <Row label="Balance" strong>{peso(r.balance)}</Row> : <Row label="Refund due" strong>{peso(r.refundDue)}</Row>}
-        </Card>
+        <Receipt r={r} courtTotal={courtTotal} />
+      </Section>
 
-        {r.payments.length > 0 && (
-          <ul className="mt-3 divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white px-4 text-sm" data-testid="payment-list">
+      {r.payments.length > 0 && (
+        <Section title="Payments">
+          <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white px-4 text-sm" data-testid="payment-list">
             {r.payments.map((p) => (
-              <li key={p._id} className={`flex items-start justify-between gap-3 py-2.5 ${p.voidedAt ? 'text-slate-500' : 'text-navy-900'}`}>
+              <li key={p._id} className={`flex items-start justify-between gap-3 py-3 ${p.voidedAt ? 'text-slate-500' : 'text-navy-900'}`}>
                 <span>
                   <span className={`num font-semibold ${p.voidedAt ? 'line-through' : ''}`}>
                     {peso(p.amount)} · {METHOD[p.method] ?? p.method}
@@ -360,29 +421,24 @@ export default function ReservationView({ id, onDeleted }) {
                   </span>
                 </span>
                 {!p.voidedAt && user.role === 'admin' && (
-                  <button
-                    type="button"
-                    aria-label={`Void payment of ${peso(p.amount)}`}
-                    className="min-h-10 shrink-0 self-center rounded-lg border border-red-300 bg-white px-4 text-sm font-semibold text-red-800 shadow-[0_1px_2px_rgb(14_26_61/0.08)] transition-colors hover:bg-red-50 active:bg-red-100 pointer-coarse:min-h-11"
-                    onClick={() => setModal({ void: p })}
-                  >
+                  <Button variant="dangerOutline" className="shrink-0 self-center" aria-label={`Void payment of ${peso(p.amount)}`} onClick={() => setModal({ void: p })}>
                     Void
-                  </button>
+                  </Button>
                 )}
               </li>
             ))}
           </ul>
-        )}
-      </Section>
+        </Section>
+      )}
 
       {(r.addOns.length > 0 || canEditAddOns) && (
         <Section
           title="Add-ons"
           action={
             canEditAddOns && (
-              <button type="button" className="-my-2 rounded-lg px-2 py-2 text-sm font-semibold text-brand-700 hover:underline pointer-coarse:min-h-11" onClick={() => setModal('addons')}>
+              <Button variant="secondary" className="-my-1" onClick={() => setModal('addons')}>
                 Edit add-ons
-              </button>
+              </Button>
             )
           }
         >
@@ -420,22 +476,25 @@ export default function ReservationView({ id, onDeleted }) {
 
       {!modal && actionError && <p className={`mt-4 ${errorBox}`} role="alert">{actionError}</p>}
 
-      {/* What you can do with it. Cancel is set apart and quiet on purpose. */}
+      {/* What you can do with it: one row of equal buttons, Cancel last and in red. */}
       {(r.status === 'reserved' || r.status === 'completed' || r.status === 'no_show') && (
         <Section title="Status">
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          <div className="flex flex-wrap gap-2" data-testid="status-actions">
             {r.status === 'reserved' && (
               <>
-                <Button variant="secondary" disabled={!r.started || act.isPending} onClick={() => run(() => patch(`${base}/status`, { status: 'completed' }), 'Marked completed.')}>
+                <Button variant="secondary" className="flex-1 basis-[9.5rem]" disabled={!r.started || act.isPending} onClick={() => run(() => patch(`${base}/status`, { status: 'completed' }), 'Marked completed.')}>
                   Mark completed
                 </Button>
-                <Button variant="secondary" disabled={!r.started || act.isPending} onClick={() => run(() => patch(`${base}/status`, { status: 'no_show' }), 'Marked no-show.')}>
+                <Button variant="secondary" className="flex-1 basis-[9.5rem]" disabled={!r.started || act.isPending} onClick={() => run(() => patch(`${base}/status`, { status: 'no_show' }), 'Marked no-show.')}>
                   Mark no-show
+                </Button>
+                <Button variant="dangerOutline" className="flex-1 basis-[9.5rem]" onClick={() => setModal('cancel')}>
+                  Cancel reservation
                 </Button>
               </>
             )}
             {(r.status === 'completed' || r.status === 'no_show') && (
-              <Button variant="secondary" disabled={act.isPending} onClick={() => run(() => patch(`${base}/status`, { status: 'reserved' }), 'Reopened as reserved.')}>
+              <Button variant="secondary" className="basis-[9.5rem]" disabled={act.isPending} onClick={() => run(() => patch(`${base}/status`, { status: 'reserved' }), 'Reopened as reserved.')}>
                 Reopen
               </Button>
             )}
@@ -444,22 +503,15 @@ export default function ReservationView({ id, onDeleted }) {
           {r.status === 'completed' && r.balance > 0 && <p className="mt-2 text-xs font-medium text-[#5a3b00]">Completed with {peso(r.balance)} still unpaid.</p>}
         </Section>
       )}
-      {r.status === 'reserved' && (
-        <div className="mt-6 border-t border-slate-200 pt-3">
-          <Button variant="ghost" className="-ml-2 text-red-700 hover:bg-red-50" onClick={() => setModal('cancel')}>
-            Cancel reservation
-          </Button>
-        </div>
-      )}
 
       {user.role === 'admin' && (
-        <div className="mt-6 border-t border-slate-200 pt-3">
-          <p className="mb-2 text-xs text-slate-600">Admin only. For test bookings or mistakes: removes the record and its payments everywhere.</p>
-          <Button variant="secondary" className="text-red-800 hover:bg-red-50" onClick={() => setModal('delete')}>
-            <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
+        <section className="mt-8 border-t border-slate-200 pt-5">
+          <h3 className="text-sm font-bold">Delete record</h3>
+          <p className="mb-3 mt-1 text-xs text-slate-600">Admin only. For test bookings or mistakes: removes the record and its payments everywhere.</p>
+          <Button variant="dangerOutline" icon={Trash2} onClick={() => setModal('delete')}>
             Delete reservation…
           </Button>
-        </div>
+        </section>
       )}
 
       {modal === 'delete' && (

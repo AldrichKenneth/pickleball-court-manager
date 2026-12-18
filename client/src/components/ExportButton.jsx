@@ -1,6 +1,7 @@
 // "Export CSV" button. Admins only: the server refuses everyone else, so staff never see it.
 import { useState } from 'react';
 import { download } from '@/api/client';
+import { Download } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { errorText, useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
@@ -24,7 +25,7 @@ export default function ExportButton({ path, query, label = 'Export CSV' }) {
   };
 
   return (
-    <Button variant="secondary" size="lg" onClick={run} disabled={busy} data-testid="export-csv">
+    <Button variant="secondary" size="lg" icon={Download} onClick={run} disabled={busy} data-testid="export-csv">
       {busy ? 'Preparing…' : label}
     </Button>
   );
