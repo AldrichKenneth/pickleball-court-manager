@@ -1,10 +1,10 @@
 // The day grid: courts across, hours down. Bookings are blocks that span their hours, free hours are quiet
 // white cells you click to book, a NOW line crosses today, and the court names and times stay put while you scroll.
 // It is a real <table> (rowSpan makes the blocks tall), so screen readers can move by court and by hour.
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { House, Plus, Sun } from 'lucide-react';
 import { hourLabel, peso } from '@/components/ui';
-import { HEAD, ROW, arrowTarget, blockLine, courtItems, isInteractive, payWord } from '@/lib/schedule';
+import { ROW, arrowTarget, blockLine, courtItems, isInteractive, payWord } from '@/lib/schedule';
 
 // Look of each kind of booking. The coloured bar on the left follows the payment; the fill follows the progress.
 const KIND = {
@@ -57,6 +57,56 @@ function Block({ b, court, selected, onOpen, roving }) {
   );
 }
 
+// A court's day in its column header: name and indoor/outdoor, its two rates, and how full the day is.
+// Booked hours count reserved, completed and no-show bookings (cancelled ones free their hours), as Reports does.
+const BOOKED = new Set(['reserved', 'completed', 'no_show']);
+function CourtHead({ court }) {
+  const open = court.hours.length;
+  const booked = court.hours.filter((c) => c.state === 'booked' && BOOKED.has(c.reservation?.status ?? 'reserved')).length;
+  const pct = open ? Math.round((booked / open) * 100) : 0;
+  const outdoor = court.type !== 'indoor';
+  const Icon = outdoor ? Sun : House;
+  return (
+    <div className="@container min-w-0">
+      {/* Name and the indoor/outdoor pill share a line on desktop; in the narrower phone and tablet columns the pill
+          sits under the name in every column, so the headers stay the same height. */}
+      <div className="flex min-w-0 flex-col items-start gap-1 @[8.75rem]:flex-row @[8.75rem]:items-center @[8.75rem]:gap-1.5">
+        <span className="max-w-full truncate text-[15px] font-bold leading-5 text-navy-900">{court.name}</span>
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-1.5 py-px text-[11px] font-semibold leading-4 text-slate-600 ring-1 ring-inset ring-slate-200">
+          <Icon size={11} strokeWidth={2.25} aria-hidden="true" className="text-brand-700" />
+          {outdoor ? 'Outdoor' : 'Indoor'}
+        </span>
+      </div>
+      {/* One line when the column is wide enough, two short lines when it is not. */}
+      <div className="mt-1 text-xs leading-4 text-slate-500">
+        <span className="block whitespace-nowrap @[12.5rem]:inline">
+          <span className="num font-semibold text-navy-900">{peso(court.offPeakRate)}</span>
+          <span className="@[12.5rem]:hidden"> off-peak</span>
+          <span className="hidden @[12.5rem]:inline">/hr off-peak</span>
+        </span>
+        <span className="hidden @[12.5rem]:inline"> · </span>
+        <span className="block whitespace-nowrap @[12.5rem]:inline">
+          <span className="num font-semibold text-navy-900">{peso(court.peakRate)}</span>
+          <span className="@[12.5rem]:hidden"> peak</span>
+          <span className="hidden @[12.5rem]:inline">/hr peak</span>
+        </span>
+      </div>
+      {court.status === 'active' ? (
+        <div className="mt-1.5 flex max-w-[16rem] items-center gap-2">
+          <span aria-hidden="true" className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-200">
+            <span className="block h-full rounded-full bg-brand-600" style={{ width: `${pct}%` }} />
+          </span>
+          <span className="num shrink-0 whitespace-nowrap text-[11px] font-semibold leading-4 text-slate-600">
+            {booked} {booked === 1 ? 'hr' : 'hrs'} · {pct}%<span className="sr-only"> booked</span>
+          </span>
+        </div>
+      ) : (
+        <span className="mt-1.5 inline-flex rounded-full bg-[#fff1cc] px-2 py-px text-[11px] font-semibold leading-4 text-[#5a3b00]">Maintenance</span>
+      )}
+    </div>
+  );
+}
+
 function FreeCell({ it, court, peak, selected, onFree, date, roving, linePos }) {
   // The "now" line crosses this hour's cell: keep the hover label clear of it (above or below).
   const place = linePos == null ? 'items-center' : linePos > 0.5 ? 'items-start pt-1.5' : 'items-end pb-1.5';
@@ -74,12 +124,9 @@ function FreeCell({ it, court, peak, selected, onFree, date, roving, linePos }) 
       style={{ height: ROW - 1 }}
     >
       <span className="sr-only">{`${court.name}, free at ${hourLabel(it.start)}, ${peso(it.rate)}. Book.`}</span>
-      {/* On hover or focus: the hour you are about to book, so you can check court and time at a glance. Touch screens get a faint "+". */}
-      <span aria-hidden="true" className="num inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-slate-300 opacity-0 transition-opacity group-hover:bg-white group-hover:text-brand-700 group-hover:opacity-100 group-hover:shadow-[0_1px_2px_rgb(14_26_61/0.12)] group-hover:ring-1 group-hover:ring-brand-600/25 group-focus-visible:bg-white group-focus-visible:text-brand-700 group-focus-visible:opacity-100 group-focus-visible:ring-1 group-focus-visible:ring-brand-600/25 pointer-coarse:opacity-100">
-        <Plus size={13} strokeWidth={2.25} />
-        <span className="pointer-coarse:hidden">
-          {hourLabel(it.start)}–{hourLabel(it.start + 1)}
-        </span>
+      {/* On hover or focus: a plus in a small white circle, nothing else. Touch screens get a faint "+" all the time. */}
+      <span aria-hidden="true" className="inline-flex h-7 w-7 items-center justify-center rounded-full text-slate-300 opacity-0 transition-opacity group-hover:bg-white group-hover:text-brand-700 group-hover:opacity-100 group-hover:shadow-[0_1px_2px_rgb(14_26_61/0.12)] group-hover:ring-1 group-hover:ring-brand-600/25 group-focus-visible:bg-white group-focus-visible:text-brand-700 group-focus-visible:opacity-100 group-focus-visible:ring-1 group-focus-visible:ring-brand-600/25 pointer-coarse:opacity-100">
+        <Plus size={16} strokeWidth={2.25} />
       </span>
     </button>
   );
@@ -126,8 +173,21 @@ export default function Grid({ day, courts, nowFrac, selectedBlockId, selectedSl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dayKey]);
 
+  // The header's height depends on the column width (rates on one line or two), so the NOW line measures it.
+  const head = useRef(null);
+  const [headH, setHeadH] = useState(76);
+  useLayoutEffect(() => {
+    const el = head.current;
+    if (!el) return;
+    const measure = () => setHeadH(el.getBoundingClientRect().height);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   if (hours.length === 0) return null;
-  const nowTop = isToday && nowFrac >= firstHour && nowFrac < hours[hours.length - 1] + 1 ? HEAD + (nowFrac - firstHour) * ROW : null;
+  const nowTop = isToday && nowFrac >= firstHour && nowFrac < hours[hours.length - 1] + 1 ? headH + (nowFrac - firstHour) * ROW : null;
 
   return (
     <div
@@ -137,7 +197,7 @@ export default function Grid({ day, courts, nowFrac, selectedBlockId, selectedSl
       role="region"
       aria-label="Court schedule. Arrow keys move between slots."
       data-testid="schedule-scroller"
-      className="min-h-0 flex-1 overflow-auto overscroll-contain rounded-2xl border border-slate-200 bg-white shadow-card [--col:132px] [--time:56px] [scroll-padding-left:var(--time)] [scroll-padding-top:60px] md:[--col:148px] md:[--time:68px] xl:[--col:160px] xl:[--time:76px]"
+      className="min-h-0 flex-1 overflow-auto overscroll-contain rounded-2xl border border-slate-200 bg-white shadow-card [--col:132px] [--time:56px] [scroll-padding-left:var(--time)] [scroll-padding-top:96px] md:[--col:156px] md:[--time:68px] xl:[--col:176px] xl:[--time:76px]"
     >
       <div className="relative" style={{ minWidth: `calc(var(--time) + ${cols.length} * var(--col))` }}>
         <table className="w-full border-separate border-spacing-0" style={{ tableLayout: 'fixed' }}>
@@ -147,15 +207,14 @@ export default function Grid({ day, courts, nowFrac, selectedBlockId, selectedSl
               <col key={c.court._id} />
             ))}
           </colgroup>
-          <thead>
-            <tr style={{ height: HEAD }}>
-              <th scope="col" className="sticky left-0 top-0 z-40 border-b border-r border-slate-200 bg-white text-left">
-                <span className="sr-only">Time</span>
+          <thead ref={head}>
+            <tr>
+              <th scope="col" className="sticky left-0 top-0 z-40 border-b border-r border-slate-200 bg-white px-2 py-3 text-left align-top md:px-3">
+                <span className="block text-[11px] font-bold uppercase leading-5 tracking-wider text-slate-400">Time</span>
               </th>
               {cols.map(({ court }, ci) => (
-                <th key={court._id} scope="col" data-court-head className={`sticky top-0 z-30 border-b border-slate-200 bg-white px-3 text-left align-middle ${ci > 0 ? 'border-l' : ''}`}>
-                  <div className="truncate text-sm font-bold leading-5">{court.name}</div>
-                  <div className={`truncate text-xs font-medium leading-4 text-slate-500 ${court.status === 'active' ? 'capitalize' : ''}`}>{court.status === 'active' ? court.type : 'Out of service'}</div>
+                <th key={court._id} scope="col" data-court-head className={`sticky top-0 z-30 border-b border-slate-200 bg-white px-3 py-3 text-left align-top font-normal ${ci > 0 ? 'border-l' : ''}`}>
+                  <CourtHead court={court} />
                 </th>
               ))}
             </tr>

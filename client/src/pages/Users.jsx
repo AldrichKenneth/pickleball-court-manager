@@ -159,26 +159,27 @@ export default function Users() {
   const items = data?.items ?? [];
   const close = () => setModal(null);
 
-  // The same three buttons, in the same places, on every row. Your own row cannot be switched off, so it keeps
-  // an empty slot there and the buttons above and below still line up.
+  // The same three buttons, in the same places, on every row, packed against the right edge: Switch off, Edit,
+  // Reset password. Your own row cannot be switched off, so its first slot stays empty and Edit and Reset password
+  // still line up with the rows above and below.
   const actions = (u) => {
     const isSelf = u._id === me?._id;
     return (
       <>
-        <Button variant="secondary" onClick={() => setModal({ kind: 'edit', user: u })}>Edit</Button>
-        <Button variant="secondary" onClick={() => setModal({ kind: 'reset', user: u })}>Reset password</Button>
         {isSelf ? (
           <span aria-hidden="true" className="hidden w-28 md:block" />
         ) : (
           <Button
             variant={u.isActive ? 'dangerOutline' : 'secondary'}
-            className="w-28"
+            className="md:w-28"
             disabled={setActive.isPending}
             onClick={() => (u.isActive ? window.confirm(`Switch off ${u.name}? They will be logged out right away.`) && setActive.mutate({ u, isActive: false }) : setActive.mutate({ u, isActive: true }))}
           >
             {u.isActive ? 'Switch off' : 'Switch on'}
           </Button>
         )}
+        <Button variant="secondary" onClick={() => setModal({ kind: 'edit', user: u })}>Edit</Button>
+        <Button variant="secondary" onClick={() => setModal({ kind: 'reset', user: u })}>Reset password</Button>
       </>
     );
   };
@@ -207,16 +208,18 @@ export default function Users() {
               card: 'title',
               cell: (u) => (
                 <span className="inline-flex flex-wrap items-center gap-2 font-semibold">
-                  {u.name}
+                  <span className="whitespace-nowrap">{u.name}</span>
                   {u._id === me?._id && <Badge tone="navy">You</Badge>}
-                  <span className="hidden basis-full text-xs font-normal text-slate-500 md:max-lg:block">{u.username}</span>
+                  <span className="hidden basis-full text-xs font-normal text-slate-500 md:max-lg:block">
+                    {u.username} · {u.role === 'admin' ? 'Admin' : 'Staff'}
+                  </span>
                 </span>
               ),
             },
             { key: 'username', header: 'Username', lgOnly: true, cell: (u) => u.username },
-            { key: 'role', header: 'Role', card: 'title', cell: (u) => <Badge tone={u.role === 'admin' ? 'green' : 'slate'}>{u.role === 'admin' ? 'Admin' : 'Staff'}</Badge> },
-            { key: 'status', header: 'Status', card: 'title', cell: (u) => <Badge tone={u.isActive ? 'green' : 'red'}>{u.isActive ? 'Active' : 'Off'}</Badge> },
-            { key: 'added', header: 'Added', nowrap: true, lgOnly: true, cell: (u) => (u.createdAt ? formatShort(u.createdAt.slice(0, 10)) : '-') },
+            { key: 'role', header: 'Role', width: '7.5rem', lgOnly: true, card: 'title', cell: (u) => <Badge tone={u.role === 'admin' ? 'green' : 'slate'}>{u.role === 'admin' ? 'Admin' : 'Staff'}</Badge> },
+            { key: 'status', header: 'Status', width: '7.5rem', card: 'title', cell: (u) => <Badge tone={u.isActive ? 'green' : 'red'}>{u.isActive ? 'Active' : 'Off'}</Badge> },
+            { key: 'added', header: 'Added', nowrap: true, width: '8rem', lgOnly: true, cell: (u) => (u.createdAt ? formatShort(u.createdAt.slice(0, 10)) : '-') },
           ]}
         />
       )}

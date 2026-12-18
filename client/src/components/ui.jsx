@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 // Tiny shared building blocks styled with Tailwind. You can swap these for shadcn/ui components later
 // (run `npx shadcn@latest init` in this folder) without touching the pages much.
 import { useEffect } from 'react';
@@ -299,14 +299,16 @@ export function useMediaQuery(query) {
 
 // A list that is a table on tablets and up, and a stack of cards on phones (a table of 6+ columns cannot be read
 // on 360px without sliding sideways, and the actions end up off-screen).
-//   columns: [{ key, header, cell: (row) => node, align?: 'right', nowrap?, strong?, wide?: true, lgOnly?: true,
-//               card?: 'title' | 'meta' | 'hide' }]
+//   columns: [{ key, header, cell: (row) => node, align?: 'right', nowrap?, strong?, wide?: true, width?: '8rem', fit?: true,
+//               lgOnly?: true, card?: 'title' | 'meta' | 'hide' }]
 //            card 'title': shown in the top line of the card (the first at the left, others at the right);
 //            card 'meta' (default): a small "label / value" pair; 'hide': table only.
 //            lgOnly: left out of the table below 1024px (the cell's content is then shown under another one).
 //   rowHref(row) or onRowClick(row): the whole row opens something.   actions(row): buttons for each row.
 // One table for the whole app. The rules every table follows:
-//   - every column gets the same share of the width (a column can ask to be twice as wide with `wide`);
+//   - columns are sized by what they hold: short things (money, counts, badges, dates) get a fixed `width` or
+//     shrink to their content with `fit`; money columns default to 8rem. Text columns (names, notes) share the
+//     room that is left (`wide` gives a long-text column a sensible minimum). So a number never drifts away from its row;
 //   - numbers (align: 'right') are right-aligned in tabular figures, header included; text and badges are left-aligned;
 //   - cells have the same padding everywhere, with a little more at the table's outer edges;
 //   - row buttons sit in a last column of their own, packed against the right edge;
@@ -320,21 +322,46 @@ export function DataTable({ columns: allColumns, rows, rowKey = (r) => r._id, on
   const hasActions = Boolean(actions);
   const clickable = Boolean(onRowClick || rowHref);
   const open = (r) => (rowHref ? navigate(rowHref(r)) : onRowClick(r));
+  // The table's width and the width its row buttons need, measured, so the text columns can split exactly what is left.
+  const boxRef = useRef(null);
+  const [room, setRoom] = useState({ w: 0, actions: 0 });
+  useLayoutEffect(() => {
+    const el = boxRef.current;
+    if (!el) return undefined;
+    const measure = () => {
+      const buttons = [...el.querySelectorAll('[data-row-actions]')].reduce((m, a) => Math.max(m, a.scrollWidth), 0);
+      const next = { w: el.clientWidth, actions: buttons ? buttons + 40 : 0 }; // + the cell's own padding (pl-4 pr-6)
+      setRoom((r) => (r.w === next.w && r.actions === next.actions ? r : next));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
 
   if (wide) {
     const columns = allColumns.filter((c) => large || !c.lgOnly);
     const linkAt = Math.max(0, columns.findIndex((c) => c.link)); // the cell holding the real link (default: the first)
-    const shares = columns.reduce((n, c) => n + (c.wide ? 2 : 1), 0);
+    // Fixed columns keep their width. Text columns split what is left, evenly (`wide` = a double share): the browser
+    // still widens any column whose content cannot fit, so nothing is ever cut off.
+    const fixedOf = (c) => c.width ?? (c.fit ? '1px' : c.align === 'right' ? '8rem' : null);
+    const toPx = (v) => (v.endsWith('rem') ? parseFloat(v) * 16 : parseFloat(v));
+    const fixedTotal = columns.reduce((n, c) => n + (fixedOf(c) ? toPx(fixedOf(c)) : 0), 0) + room.actions;
+    const shares = columns.reduce((n, c) => n + (fixedOf(c) ? 0 : c.wide ? 2 : 1), 0);
+    const free = room.w ? Math.max(room.w - fixedTotal, 0) / room.w : 0.5;
+    const widthOf = (c) => fixedOf(c) ?? `${((free * (c.wide ? 2 : 1)) / Math.max(shares, 1)) * 100}%`;
     const last = columns.length - 1;
     // Same padding in every cell; the first and last get a little more so nothing hugs the table's border.
-    const pad = (i) => `py-3.5 ${i === 0 ? 'pl-6 pr-4' : i === last && !hasActions ? 'pl-4 pr-6' : 'px-4'}`;
+    // A text column right after a number gets extra room on its left, so the two never read as one.
+    const after = (i) => (i > 0 && columns[i - 1].align === 'right' && columns[i].align !== 'right' ? 'pl-10' : 'pl-4');
+    const pad = (i) => `py-3.5 ${i === 0 ? 'pl-6 pr-4' : i === last && !hasActions ? `${after(i)} pr-6` : `${after(i)} pr-4`}`;
     const numeric = (c) => (c.align === 'right' ? 'text-right num' : '');
     return (
-      <div className={`${frame} overflow-x-auto`} data-testid={testId}>
+      <div ref={boxRef} className={`${frame} overflow-x-auto`} data-testid={testId}>
         <table className="w-full text-left text-sm">
           <colgroup>
             {columns.map((c) => (
-              <col key={c.key} style={{ width: `${((c.wide ? 2 : 1) / shares) * 100}%` }} />
+              <col key={c.key} style={{ width: widthOf(c) }} />
             ))}
             {hasActions && <col style={{ width: '1px' }} />}
           </colgroup>
@@ -362,7 +389,7 @@ export function DataTable({ columns: allColumns, rows, rowKey = (r) => r._id, on
                 onKeyDown={onRowClick && !rowHref ? (e) => e.target === e.currentTarget && e.key === 'Enter' && onRowClick(r) : undefined}
               >
                 {columns.map((c, i) => (
-                  <td key={c.key} className={`${pad(i)} align-middle ${numeric(c)} ${c.nowrap || c.align === 'right' ? 'whitespace-nowrap' : ''} ${c.strong ? 'font-bold text-navy-900' : ''}`}>
+                  <td key={c.key} className={`${pad(i)} align-middle ${c.wide ? 'lg:min-w-[16rem]' : ''} ${numeric(c)} ${c.nowrap || c.fit || c.align === 'right' ? 'whitespace-nowrap' : ''} ${c.strong ? 'font-bold text-navy-900' : ''}`}>
                     {rowHref && i === linkAt ? (
                       <Link to={rowHref(r)} onClick={(e) => e.stopPropagation()} className="-m-1 block rounded p-1 hover:underline">
                         {c.cell(r)}
@@ -373,8 +400,8 @@ export function DataTable({ columns: allColumns, rows, rowKey = (r) => r._id, on
                   </td>
                 ))}
                 {hasActions && (
-                  <td className="whitespace-nowrap py-3 pl-4 pr-6">
-                    <div className="flex items-center justify-end gap-2">{actions(r)}</div>
+                  <td className="whitespace-nowrap py-3 pl-4 pr-6 text-right">
+                    <div data-row-actions className="inline-flex items-center gap-2 align-middle">{actions(r)}</div>
                   </td>
                 )}
               </tr>

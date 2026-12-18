@@ -136,7 +136,8 @@ const Rate = ({ label, value }) => (
 );
 
 // Phones and tablets: a card in three rows (order, name and status; the two rates side by side; the buttons).
-// From 1024px: one row of fixed columns (order, court, status, off-peak, peak, buttons) that line up down the list.
+// From 1024px: one row that lines up down the list. The court name takes the free room; status, the two rates and the
+// buttons are fixed widths kept together on the right, so nothing floats in the middle of the row.
 function CourtRow({ court, index, count, canOrder, onMove, onEdit, onDelete }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: court._id,
@@ -147,7 +148,7 @@ function CourtRow({ court, index, count, canOrder, onMove, onEdit, onDelete }) {
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`grid items-center gap-x-4 gap-y-4 rounded-2xl border bg-white p-4 shadow-card lg:grid-cols-[auto_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:gap-x-8 lg:px-5 lg:py-4 ${
+      className={`grid items-center gap-x-4 gap-y-4 rounded-2xl border bg-white p-4 shadow-card lg:grid-cols-[auto_minmax(0,1fr)_8.5rem_8.5rem_8.5rem_auto] lg:gap-x-8 lg:px-5 lg:py-4 ${
         canOrder ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_auto]'
       } ${
         isDragging ? 'relative z-10 border-brand-600 shadow-lift' : 'border-slate-200'

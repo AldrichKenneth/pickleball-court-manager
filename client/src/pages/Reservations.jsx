@@ -209,7 +209,7 @@ export default function Reservations() {
             { key: 'customer', header: 'Customer', link: true, card: 'title', cell: (r) => (
               <>
                 <span className="font-semibold">{r.customer?.fullName}</span>
-                <span className="num block text-xs text-slate-500 lg:hidden">{r.reservationCode}</span>
+                <span className="num block whitespace-nowrap text-xs text-slate-500 lg:hidden">{r.reservationCode}</span>
               </>
             ) },
             { key: 'date', header: 'Date', nowrap: true, cell: (r) => (
@@ -220,8 +220,8 @@ export default function Reservations() {
             ) },
             { key: 'time', header: 'Time', nowrap: true, lgOnly: true, cell: (r) => `${hourLabel(r.startHour)}–${hourLabel(r.endHour)}` },
             { key: 'court', header: 'Court', nowrap: true, cell: (r) => r.court?.name },
-            { key: 'status', header: 'Status', nowrap: true, cell: (r) => <StatusBadge status={r.status} /> },
-            { key: 'payment', header: 'Payment', nowrap: true, card: 'title', cell: (r) => <PaymentBadge r={r} /> },
+            { key: 'status', header: 'Status', width: '8.5rem', cell: (r) => <StatusBadge status={r.status} /> },
+            { key: 'payment', header: 'Payment', width: '8rem', card: 'title', cell: (r) => <PaymentBadge r={r} /> },
             { key: 'total', header: 'Total', align: 'right', strong: true, cell: (r) => peso(r.totalAmount) },
           ]}
         />

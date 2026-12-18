@@ -29,7 +29,7 @@ function presets(today) {
 
 // The headline numbers as one tidy strip (hairlines between them) instead of a pile of separate cards.
 // `cols` is how many sit side by side on a wide screen; on a phone they sit two by two, the first one across.
-const COLS = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-5' };
+const COLS = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-5' };
 function Figures({ children, cols, leadWide = false }) {
   return (
     <div className={`mb-5 grid gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 shadow-card ${cols === 1 ? 'grid-cols-1' : 'grid-cols-2'} ${COLS[cols]}`}>
@@ -38,27 +38,12 @@ function Figures({ children, cols, leadWide = false }) {
   );
 }
 
-function Figure({ label, value, note, testId, lead = false }) {
+function Figure({ label, value, note, testId, lead = false, tone = 'text-navy-900' }) {
   return (
-    <div className="bg-white p-4 sm:p-5" data-testid={testId}>
+    <div className="h-full bg-white p-4 sm:p-5" data-testid={testId}>
       <div className="text-sm text-slate-600">{label}</div>
-      <div className={`num mt-0.5 font-bold text-navy-900 ${lead ? 'text-3xl' : 'text-2xl'}`}>{value}</div>
+      <div className={`num mt-0.5 font-bold ${tone} ${lead ? 'text-3xl' : 'text-2xl'}`}>{value}</div>
       {note && <div className="mt-0.5 text-xs text-slate-500">{note}</div>}
-    </div>
-  );
-}
-
-// Two or three numbers in one slim card that is only as wide as it needs to be (on a phone: full width, side by side).
-function SummaryStrip({ items }) {
-  return (
-    <div className={`mb-5 grid w-full gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 shadow-card sm:w-fit ${items.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
-      {items.map((it) => (
-        <div key={it.testId} className="bg-white px-5 py-3.5 sm:min-w-[11rem]" data-testid={it.testId}>
-          <div className="text-sm text-slate-600">{it.label}</div>
-          <div className={`num text-2xl font-bold leading-8 ${it.tone ?? 'text-navy-900'}`}>{it.value}</div>
-          <div className="text-xs text-slate-500">{it.note}</div>
-        </div>
-      ))}
     </div>
   );
 }
@@ -201,8 +186,11 @@ function UtilizationTab({ range }) {
 }
 
 // Unpaid and refund lists. A table on tablets and up, a stack of cards on phones; either way a row opens the reservation.
-// Every column gets the same width (the shared table rule); the date always shows, with a "Today" or "Overdue" badge under it.
+// Read left to right: who, when (date, a Today or Overdue badge, the hours under it), where, then the money as one tight
+// group on the right (Total, Paid, and the amount owed or to refund in bold).
 function BookingTable({ items, today, showBalance = true, amountLabel = 'Balance', amountOf }) {
+  // Wide screens: the badge sits beside the date. Narrower: under the hours, so the date and hours stay together.
+  const badge = (r) => (r.overdue ? <Badge tone="red">Overdue</Badge> : r.date === today ? <Badge tone="green">Today</Badge> : null);
   return (
     <DataTable
       rows={items}
@@ -220,33 +208,31 @@ function BookingTable({ items, today, showBalance = true, amountLabel = 'Balance
           ),
         },
         {
-          key: 'date',
-          header: 'Date',
-          nowrap: true,
+          key: 'when',
+          header: 'When',
           cell: (r) => (
-            <span className="flex flex-col items-start gap-1">
-              <span className="whitespace-nowrap">{formatDate(r.date)}</span>
-              <span className="num hidden text-xs font-normal text-slate-500 md:max-lg:block">{hourLabel(r.startHour)}–{hourLabel(r.endHour)}</span>
-              {r.date === today && <Badge tone="green">Today</Badge>}
-              {r.overdue && <Badge tone="red">Overdue</Badge>}
-            </span>
+            <>
+              <span className="flex items-center gap-2">
+                <span className="whitespace-nowrap">{formatDate(r.date)}</span>
+                <span className="hidden lg:inline-flex">{badge(r)}</span>
+              </span>
+              <span className="num block text-xs text-slate-500">
+                {hourLabel(r.startHour)}–{hourLabel(r.endHour)}
+              </span>
+              {badge(r) && <span className="mt-1 block lg:hidden">{badge(r)}</span>}
+            </>
           ),
         },
-        { key: 'time', header: 'Time', nowrap: true, lgOnly: true, cell: (r) => `${hourLabel(r.startHour)}–${hourLabel(r.endHour)}` },
         { key: 'court', header: 'Court', nowrap: true, cell: (r) => r.court?.name },
-        ...(showBalance
-          ? [
-              { key: 'total', header: 'Total', align: 'right', card: 'hide', cell: (r) => peso(r.totalAmount) },
-              { key: 'paid', header: 'Paid', align: 'right', card: 'hide', cell: (r) => peso(r.amountPaid) },
-            ]
-          : [{ key: 'total', header: 'Total', align: 'right', card: 'hide', cell: (r) => peso(r.totalAmount) }]),
+        { key: 'total', header: 'Total', align: 'right', card: 'hide', cell: (r) => peso(r.totalAmount) },
+        ...(showBalance ? [{ key: 'paid', header: 'Paid', align: 'right', card: 'hide', cell: (r) => peso(r.amountPaid) }] : []),
         {
           key: 'amount',
           header: amountLabel,
           align: 'right',
           card: 'title',
           strong: true,
-          cell: (r) => <span className={showBalance ? 'text-red-700' : 'text-amber-700'}>{peso(amountOf(r))}</span>,
+          cell: (r) => <span className={showBalance ? 'text-red-700' : 'text-[#8a5a00]'}>{peso(amountOf(r))}</span>,
         },
       ]}
     />
@@ -255,6 +241,7 @@ function BookingTable({ items, today, showBalance = true, amountLabel = 'Balance
 
 // Shared by the Unpaid and Refunds tabs, the tab labels and the badge beside Reports in the menu, so it is fetched once.
 const useUnpaid = useUnpaidReport;
+const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`;
 
 function UnpaidTab() {
   const { today, data, error } = useUnpaid();
@@ -263,12 +250,17 @@ function UnpaidTab() {
 
   return (
     <div data-testid="unpaid-tab">
-      <SummaryStrip
-        items={[
-          { testId: 'unpaid-balance', label: 'Total owed to you', value: peso(data.balance), note: `${data.count} ${data.count === 1 ? 'reservation' : 'reservations'}` },
-          { testId: 'unpaid-overdue', label: 'Overdue', value: peso(data.overdueBalance), note: `${data.overdueCount} already played`, tone: data.overdueBalance > 0 ? 'text-red-700' : undefined },
-        ]}
-      />
+      <Figures cols={3} leadWide>
+        <Figure lead testId="unpaid-balance" label="Total owed to you" value={peso(data.balance)} note={plural(data.count, 'reservation')} />
+        <Figure
+          testId="unpaid-overdue"
+          label="Overdue"
+          value={peso(data.overdueBalance)}
+          note={`${data.overdueCount} already played`}
+          tone={data.overdueBalance > 0 ? 'text-red-700' : undefined}
+        />
+        <Figure testId="unpaid-upcoming" label="Not yet played" value={peso(data.balance - data.overdueBalance)} note={plural(data.count - data.overdueCount, 'reservation')} />
+      </Figures>
 
       <h2 className="mb-2 text-base font-bold">Unpaid and partly paid</h2>
       {data.items.length === 0 ? (
@@ -287,12 +279,21 @@ function RefundsTab() {
   const { today, data, error } = useUnpaid();
   if (error) return <ErrorState error={error} />;
   if (!data) return <Loading />;
+  // The cancelled booking that has waited longest for its money back (earliest booking date).
+  const oldest = [...data.refundsDue.items].sort((a, b) => a.date.localeCompare(b.date) || a.startHour - b.startHour)[0];
 
   return (
     <div data-testid="refunds-tab">
-      <SummaryStrip
-        items={[{ testId: 'refund-total', label: 'Refunds due', value: peso(data.refundsDue.amount), note: `${data.refundsDue.count} cancelled ${data.refundsDue.count === 1 ? 'booking' : 'bookings'}` }]}
-      />
+      <Figures cols={3} leadWide>
+        <Figure lead testId="refund-total" label="Refunds due" value={peso(data.refundsDue.amount)} note="Money still on cancelled bookings" tone={data.refundsDue.amount > 0 ? 'text-[#8a5a00]' : undefined} />
+        <Figure testId="refund-bookings" label="Bookings to refund" value={data.refundsDue.count} note={data.refundsDue.count === 1 ? 'cancelled booking' : 'cancelled bookings'} />
+        <Figure
+          testId="refund-oldest"
+          label="Oldest waiting"
+          value={oldest ? formatShort(oldest.date) : '–'}
+          note={oldest ? oldest.customer?.fullName ?? 'Cancelled booking' : 'Nothing waiting'}
+        />
+      </Figures>
       <p className="mb-3 max-w-2xl text-sm text-slate-600">
         Cancelled bookings that still have money on record. After you hand the money back, open the reservation and void the payment so it leaves your revenue.
       </p>

@@ -1,7 +1,7 @@
 // Schedule: the day at a glance. Courts across, hours down, bookings as blocks. Click a free hour to book it,
 // a booking to see it. Phones get a day strip, court chips and a bottom sheet; wide screens dock the details beside the grid.
 import { useEffect, useMemo, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { get } from '@/api/client';
 import BookingDrawer from '@/components/BookingDrawer';
@@ -15,7 +15,8 @@ import { useNow, manilaClock } from '@/components/shell/hooks';
 import { errorText, useToast } from '@/components/Toast';
 import { EmptyState, ErrorState, Loading } from '@/components/ui';
 import { isValidDate, manilaToday } from '@/lib/dates';
-import { bookingCount, freeNow } from '@/lib/schedule';
+import { bookingCount, freeNow, weekOf } from '@/lib/schedule';
+import { addDays } from '@/lib/dates';
 
 export default function Schedule() {
   const [params, setParams] = useSearchParams();
@@ -31,13 +32,35 @@ export default function Schedule() {
   // The real date in Manila, kept live: a screen left open past midnight rolls over to the new day by itself.
   const liveToday = manilaToday(nowTick);
 
-  const { data: day, isLoading, error } = useQuery({
-    queryKey: ['schedule', date ?? 'today', date ? null : liveToday],
+  // Same key shape everywhere, so a prefetched day is the one the page then reads.
+  const keyFor = (d) => (d && d !== liveToday ? ['schedule', d, null] : ['schedule', 'today', liveToday]);
+  const qc = useQueryClient();
+  const {
+    data: day,
+    isLoading,
+    isPlaceholderData,
+    error,
+  } = useQuery({
+    queryKey: keyFor(date),
     queryFn: () => get('/schedule', { date }),
     refetchInterval: 60_000, // keeps the NOW line and past hours current
+    // Moving to a day not loaded yet keeps the current grid on screen (dimmed) until the new one arrives, instead of
+    // tearing the grid down to a loading skeleton and building it again: that flash was the "glitch" on a first click.
+    placeholderData: keepPreviousData,
   });
 
-  const shownDate = day?.date ?? date;
+  // Load the rest of the shown week, and the days either side, in the background so tapping them is instant.
+  const shownDate = date ?? liveToday;
+  useEffect(() => {
+    if (!day || isPlaceholderData) return;
+    const near = new Set([...weekOf(shownDate), addDays(shownDate, -1), addDays(shownDate, 1)]);
+    near.delete(shownDate);
+    near.forEach((d) =>
+      qc.prefetchQuery({ queryKey: keyFor(d), queryFn: () => get('/schedule', d === liveToday ? {} : { date: d }), staleTime: 30_000 }),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shownDate, liveToday, Boolean(day), isPlaceholderData]);
+
   const isToday = Boolean(day && day.date === liveToday);
   const setParam = (key, value) =>
     setParams(
@@ -125,16 +148,11 @@ export default function Schedule() {
           </div>
         </div>
 
-        {shownDate && (
-          <div className="[@media(max-height:32rem)]:hidden">
-            <DateBar date={shownDate} today={liveToday} onPick={pickDay} />
-          </div>
-        )}
-        {day && day.courts.length > 1 && (
-          <div className="[@media(max-height:32rem)]:hidden">
-            <CourtChips courts={day.courts} value={chosen?._id ?? ''} onChange={(id) => setParam('court', id)} />
-          </div>
-        )}
+        <div className="[@media(max-height:32rem)]:hidden">
+          <DateBar date={shownDate} today={liveToday} onPick={pickDay}>
+            {day && day.courts.length > 1 && <CourtChips courts={day.courts} value={chosen?._id ?? ''} onChange={(id) => setParam('court', id)} />}
+          </DateBar>
+        </div>
       </header>
 
       {isLoading && <Loading rows={6} label="Loading the schedule…" />}
@@ -144,7 +162,10 @@ export default function Schedule() {
 
       <div className="flex min-h-0 flex-1 gap-4">
         {day && day.courts.length > 0 && hasHours && (
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div
+            className={`flex min-w-0 flex-1 flex-col transition-opacity duration-150 ${isPlaceholderData ? 'pointer-events-none opacity-60' : ''}`}
+            aria-busy={isPlaceholderData || undefined}
+          >
             <Grid
               day={day}
               courts={shownCourts}

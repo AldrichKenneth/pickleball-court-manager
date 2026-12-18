@@ -43,7 +43,7 @@ export default function DeletedRecords() {
               cell: (d) => (
                 <>
                   <span className="font-semibold">{d.customerName || '–'}</span>
-                  <span className="num block text-xs text-slate-500 lg:hidden">{d.reservationCode}</span>
+                  <span className="num block whitespace-nowrap text-xs text-slate-500 lg:hidden">{d.reservationCode}</span>
                 </>
               ),
             },
@@ -62,6 +62,7 @@ export default function DeletedRecords() {
             {
               key: 'deleted',
               header: 'Deleted',
+              lgOnly: true,
               cell: (d) => (
                 <>
                   <span className="font-medium">{d.deletedByName || '–'}</span>
@@ -69,7 +70,19 @@ export default function DeletedRecords() {
                 </>
               ),
             },
-            { key: 'reason', header: 'Reason', wide: true, cell: (d) => <span className="block break-words text-slate-600">{d.reason || '–'}</span> },
+            {
+              key: 'reason',
+              header: 'Reason',
+              wide: true,
+              cell: (d) => (
+                <>
+                  <span className="block break-words text-slate-600">{d.reason || '–'}</span>
+                  <span className="hidden text-xs text-slate-500 md:max-lg:block">
+                    Deleted by {d.deletedByName || '–'}, {when(d.deletedAt)}
+                  </span>
+                </>
+              ),
+            },
             { key: 'total', header: 'Total', align: 'right', lgOnly: true, cell: (d) => peso(d.totalAmount) },
             { key: 'paid', header: 'Collected', align: 'right', strong: true, card: 'title', cell: (d) => peso(d.amountPaid) },
           ]}

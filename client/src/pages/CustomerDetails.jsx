@@ -89,12 +89,25 @@ export default function CustomerDetails() {
           rows={items}
           rowHref={(r) => `/reservations/${r._id}`}
           columns={[
-            { key: 'code', header: 'Code', nowrap: true, cell: (r) => <span className="font-medium">{r.reservationCode}</span> },
-            { key: 'date', header: 'Date', nowrap: true, card: 'title', cell: (r) => formatDate(r.date) },
-            { key: 'time', header: 'Time', nowrap: true, cell: (r) => `${hourLabel(r.startHour)}–${hourLabel(r.endHour)}` },
+            { key: 'code', header: 'Code', nowrap: true, lgOnly: true, cell: (r) => <span className="num font-semibold">{r.reservationCode}</span> },
+            {
+              key: 'date',
+              header: 'Date',
+              nowrap: true,
+              card: 'title',
+              cell: (r) => (
+                <>
+                  {formatDate(r.date)}
+                  <span className="num hidden text-xs text-slate-500 md:max-lg:block">
+                    {hourLabel(r.startHour)}–{hourLabel(r.endHour)} · {r.reservationCode}
+                  </span>
+                </>
+              ),
+            },
+            { key: 'time', header: 'Time', nowrap: true, lgOnly: true, cell: (r) => `${hourLabel(r.startHour)}–${hourLabel(r.endHour)}` },
             { key: 'court', header: 'Court', nowrap: true, cell: (r) => r.court?.name },
-            { key: 'status', header: 'Status', nowrap: true, cell: (r) => <StatusBadge status={r.status} /> },
-            { key: 'payment', header: 'Payment', nowrap: true, card: 'title', cell: (r) => <PaymentBadge r={r} /> },
+            { key: 'status', header: 'Status', width: '8.5rem', cell: (r) => <StatusBadge status={r.status} /> },
+            { key: 'payment', header: 'Payment', width: '8rem', card: 'title', cell: (r) => <PaymentBadge r={r} /> },
             { key: 'total', header: 'Total', align: 'right', strong: true, cell: (r) => peso(r.totalAmount) },
           ]}
         />

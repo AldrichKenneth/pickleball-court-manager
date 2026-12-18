@@ -189,6 +189,7 @@ export default function Customers() {
             {
               key: 'contact',
               header: 'Contact',
+              width: '11rem',
               cell: (c) => (
                 <>
                   <span className="num">{c.contactNumber}</span>
@@ -197,9 +198,9 @@ export default function Customers() {
               ),
             },
             { key: 'email', header: 'Email', card: 'hide', lgOnly: true, cell: (c) => <span className="text-slate-600">{c.email || '–'}</span> },
+            { key: 'bookings', header: 'Bookings', align: 'right', width: '7rem', strong: true, cell: (c) => c.bookingCount ?? 0 },
             // Notes fill the room the other columns leave and wrap to as many lines as they need (120 characters at most).
             { key: 'notes', header: 'Notes', card: 'hide', wide: true, cell: (c) => <span className="block whitespace-normal break-words text-slate-600">{c.notes || '–'}</span> },
-            { key: 'bookings', header: 'Bookings', align: 'right', strong: true, cell: (c) => c.bookingCount ?? 0 },
           ]}
           actions={(c) => (
             <>

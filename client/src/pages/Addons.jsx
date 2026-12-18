@@ -110,8 +110,8 @@ export default function Addons() {
             rowClass={(i) => (i.isActive ? '' : 'bg-slate-50 text-slate-500')}
             columns={[
               { key: 'name', header: 'Name', card: 'title', cell: (i) => <span className="font-semibold">{i.name}</span> },
-              { key: 'status', header: 'Status', card: 'title', cell: (i) => <Badge tone={i.isActive ? 'green' : 'slate'}>{i.isActive ? 'Offered' : 'Removed'}</Badge> },
-              { key: 'price', header: 'Price each', align: 'right', strong: true, cell: (i) => peso(i.unitPrice) },
+              { key: 'price', header: 'Price each', align: 'right', width: '8rem', strong: true, cell: (i) => peso(i.unitPrice) },
+              { key: 'status', header: 'Status', width: '9rem', card: 'title', cell: (i) => <Badge tone={i.isActive ? 'green' : 'slate'}>{i.isActive ? 'Offered' : 'Removed'}</Badge> },
             ]}
             actions={(i) => (
               <>
