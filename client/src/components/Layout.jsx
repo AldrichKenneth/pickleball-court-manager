@@ -1,22 +1,16 @@
-import { useEffect, useState } from 'react';
-import { NavLink, Navigate, Outlet, useLocation } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { Navigate, Outlet, useLocation } from 'react-router';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '@/context/AuthContext';
 import { patch } from '@/api/client';
 import { Button, Field, Loading, Modal, inputClass } from '@/components/ui';
 import { errorText, useToast } from '@/components/Toast';
-
-const links = [
-  { to: '/', label: 'Dashboard', end: true },
-  { to: '/schedule', label: 'Schedule' },
-  { to: '/reservations', label: 'Reservations' },
-  { to: '/customers', label: 'Customers' },
-  { to: '/reports', label: 'Reports' },
-  { to: '/courts', label: 'Courts', admin: true },
-  { to: '/addons', label: 'Add-ons', admin: true },
-  { to: '/settings', label: 'Settings', admin: true },
-  { to: '/users', label: 'Users', admin: true },
-];
+import { NAV_GROUPS, isActivePath } from '@/components/shell/nav';
+import { Rail, Sidebar } from '@/components/shell/Sidebar';
+import TabBar from '@/components/shell/TabBar';
+import TopBar from '@/components/shell/TopBar';
+import MoreSheet from '@/components/shell/MoreSheet';
+import SearchDialog from '@/components/shell/SearchDialog';
 
 // Wraps every page that needs a login. Pass adminOnly on the route to restrict it further.
 export function ProtectedRoute({ adminOnly = false }) {
@@ -70,86 +64,53 @@ export function ChangePasswordModal({ onClose }) {
   );
 }
 
+const allItems = NAV_GROUPS.flatMap((g) => g.items);
+
+// True when a keystroke is going into a text box, where a shortcut like Ctrl+K should be left alone.
+const typingInField = (el) => el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable);
+
 export default function Layout() {
   const { user, logout } = useAuth();
   const location = useLocation();
-  const [menuOpen, setMenuOpen] = useState(false); // phone and tablet: the sidebar slides over the page
+  const [moreOpen, setMoreOpen] = useState(false); // phone: the "More" sheet
+  const [searching, setSearching] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
-  const visible = links.filter((l) => !l.admin || user.role === 'admin');
-  const current = visible.find((l) => (l.end ? location.pathname === l.to : location.pathname.startsWith(l.to)));
+  const moreRef = useRef(null);
+  const title = allItems.find((i) => isActivePath(i, location.pathname))?.label ?? 'The Pickle Yard';
 
-  useEffect(() => setMenuOpen(false), [location.pathname]);
+  useEffect(() => setMoreOpen(false), [location.pathname]);
   useEffect(() => {
-    if (!menuOpen) return undefined;
-    const onKey = (e) => e.key === 'Escape' && setMenuOpen(false);
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !typingInField(document.activeElement)) {
+        e.preventDefault();
+        setSearching(true);
+      }
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [menuOpen]);
+  }, []);
+
+  const menu = { user, onChangePassword: () => { setMoreOpen(false); setChangingPassword(true); }, onLogout: logout };
 
   return (
-    <div className="min-h-dvh xl:flex">
-      {/* Top bar, shown below the lg breakpoint */}
-      <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4 xl:hidden">
-        <button
-          type="button"
-          onClick={() => setMenuOpen(true)}
-          className="-ml-2 flex h-11 w-11 items-center justify-center rounded-md text-slate-700 hover:bg-slate-100"
-          aria-label="Open menu"
-          aria-expanded={menuOpen}
-          aria-controls="sidebar"
-        >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-            <path d="M4 6h16M4 12h16M4 18h16" />
-          </svg>
-        </button>
-        <span className="text-base font-bold text-brand-700">Pickleball Manager</span>
-        {current && <span className="ml-auto truncate text-sm text-slate-500">{current.label}</span>}
-      </header>
-
-      {menuOpen && <div className="fixed inset-0 z-40 bg-slate-900/40 xl:hidden" onClick={() => setMenuOpen(false)} data-testid="menu-backdrop" />}
-
-      <aside
-        id="sidebar"
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white transition-[transform,visibility] duration-200 xl:sticky xl:top-0 xl:z-auto xl:h-dvh xl:w-56 xl:translate-x-0 xl:self-start ${
-          menuOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full max-xl:invisible'
-        }`}
-        aria-label="Main menu"
+    <div className="min-h-dvh md:flex">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-navy-900 focus:shadow-lift"
       >
-        <div className="flex items-center justify-between px-5 py-5">
-          <span className="text-lg font-bold text-brand-700">Pickleball Manager</span>
-          <button type="button" onClick={() => setMenuOpen(false)} className="flex h-11 w-11 items-center justify-center rounded text-slate-500 hover:bg-slate-100 xl:hidden" aria-label="Close menu">
-            ✕
-          </button>
-        </div>
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3">
-          {visible.map((l) => (
-            <NavLink
-              key={l.to}
-              to={l.to}
-              end={l.end}
-              className={({ isActive }) => `block rounded-md px-3 py-2.5 text-sm font-medium xl:py-2 ${isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-100'}`}
-            >
-              {l.label}
-            </NavLink>
-          ))}
-        </nav>
-        <div className="border-t border-slate-200 p-4 text-sm">
-          <div className="font-medium">{user.name}</div>
-          <div className="mb-2 text-xs capitalize text-slate-500">{user.role}</div>
-          <div className="flex gap-2">
-            <button onClick={() => setChangingPassword(true)} className="-ml-2 rounded px-2 py-2.5 text-xs font-medium text-slate-600 underline hover:text-slate-900">
-              Change password
-            </button>
-            <button onClick={logout} className="rounded px-2 py-2.5 text-xs font-medium text-slate-600 underline hover:text-slate-900">
-              Log out
-            </button>
-          </div>
-        </div>
-      </aside>
-
-      <main className="min-w-0 flex-1 p-4 sm:p-6 xl:p-8">
-        <Outlet />
-      </main>
+        Skip to main content
+      </a>
+      <Sidebar {...menu} />
+      <Rail {...menu} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopBar title={title} onSearch={() => setSearching(true)} />
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] outline-none md:p-6 xl:p-8">
+          <Outlet />
+        </main>
+      </div>
+      <TabBar onOpenMore={() => setMoreOpen(true)} moreRef={moreRef} moreOpen={moreOpen} />
+      {moreOpen && <MoreSheet {...menu} onClose={() => setMoreOpen(false)} returnFocusRef={moreRef} />}
+      {searching && <SearchDialog onClose={() => setSearching(false)} />}
       {changingPassword && <ChangePasswordModal onClose={() => setChangingPassword(false)} />}
     </div>
   );

@@ -8,8 +8,10 @@ import {
   addPayment,
   cancelReservation,
   changeStatus,
+  deleteReservation,
   exportReservations,
   getReservationDetails,
+  listDeletions,
   listReservations,
   updateReservation,
   voidPayment,
@@ -89,6 +91,11 @@ router.get('/export', adminOnly, validate({ query: exportQuery }), async (req, r
   sendCsv(res, csvFilename('reservations', range), toCsv(reservationColumns, items));
 });
 
+// Admin only. Declared before /:id so "deletions" is not read as an id.
+router.get('/deletions', adminOnly, validate({ query: z.object({ ...pageQuery }) }), async (req, res) => {
+  res.json(await listDeletions(req.valid.query));
+});
+
 router.post('/', validate({ body: createBody }), async (req, res) => {
   res.status(201).json(await createReservation({ input: req.valid.body, user: req.user }));
 });
@@ -130,6 +137,16 @@ router.delete(
   async (req, res) => {
     const { id, paymentId } = req.valid.params;
     res.json(await voidPayment({ id, paymentId, reason: req.valid.body.reason, user: req.user }));
+  },
+);
+
+// Admin only: removes a reservation and its payments for good (for test data and staff mistakes) and logs it.
+router.delete(
+  '/:id',
+  adminOnly,
+  validate({ params: idParams, body: z.strictObject({ reason: z.string().trim().max(200).default('') }).prefault({}) }),
+  async (req, res) => {
+    res.json(await deleteReservation({ id: req.valid.params.id, reason: req.valid.body.reason, user: req.user }));
   },
 );
 

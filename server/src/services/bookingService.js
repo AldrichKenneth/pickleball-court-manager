@@ -1,6 +1,7 @@
 import Court from '../models/Court.js';
 import AddonItem from '../models/AddonItem.js';
 import Customer from '../models/Customer.js';
+import DeletionLog from '../models/DeletionLog.js';
 import Reservation from '../models/Reservation.js';
 import Setting from '../models/Setting.js';
 import { badRequest, notFound } from '../lib/errors.js';
@@ -40,11 +41,11 @@ export function nextNumber(lastCode) {
 
 async function nextReservationCode(date) {
   const prefix = `PB-${date.replaceAll('-', '')}-`;
-  const last = await Reservation.findOne({ reservationCode: { $regex: `^${prefix}` } })
-    .sort({ reservationCode: -1 })
-    .select('reservationCode')
-    .lean();
-  return formatCode(date, nextNumber(last?.reservationCode));
+  // Removed reservations count too, so a code is never handed out twice (the deletion log still names the old one).
+  const pick = (Model) => Model.findOne({ reservationCode: { $regex: `^${prefix}` } }).sort({ reservationCode: -1 }).select('reservationCode').lean();
+  const [live, removed] = await Promise.all([pick(Reservation), pick(DeletionLog)]);
+  const last = [live?.reservationCode, removed?.reservationCode].filter(Boolean).sort().pop();
+  return formatCode(date, nextNumber(last));
 }
 
 // Creates a reservation. `input` has already been checked by Zod (see routes/reservations.js).

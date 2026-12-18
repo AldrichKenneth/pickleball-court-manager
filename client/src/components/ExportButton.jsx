@@ -24,7 +24,7 @@ export default function ExportButton({ path, query, label = 'Export CSV' }) {
   };
 
   return (
-    <Button variant="secondary" onClick={run} disabled={busy} data-testid="export-csv">
+    <Button variant="secondary" size="lg" onClick={run} disabled={busy} data-testid="export-csv">
       {busy ? 'Preparing…' : label}
     </Button>
   );

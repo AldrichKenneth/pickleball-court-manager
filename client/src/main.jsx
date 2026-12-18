@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '@/context/AuthContext';
 import { ToastProvider } from '@/components/Toast';
 import App from '@/App';
+import '@fontsource-variable/plus-jakarta-sans/wght.css';
 import './index.css';
 
 const queryClient = new QueryClient({

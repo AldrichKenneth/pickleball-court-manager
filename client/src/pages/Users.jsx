@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { get, patch, post, put } from '@/api/client';
 import { errorText, useToast } from '@/components/Toast';
-import { Badge, Button, EmptyState, ErrorState, Field, Loading, Modal, PageHeader, inputClass } from '@/components/ui';
+import { Badge, Button, DataTable, EmptyState, ErrorState, Field, Loading, Modal, PageHeader, inputClass } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { formatShort } from '@/lib/dates';
 
@@ -26,6 +26,14 @@ const editSchema = z.object({ name: z.string().trim().min(1, 'Enter a name.'), r
 const resetSchema = z.object({ password });
 
 const roleHelp = 'Staff can book, take payments and see reports. Admins can also manage courts, add-ons, settings and users.';
+
+const ErrorBanner = ({ children }) => (
+  <p role="alert" className="rounded-xl bg-[#fde8e6] px-4 py-3 text-sm font-medium text-[#8a1f19]">
+    {children}
+  </p>
+);
+// Buttons at the foot of a window: stacked (main action first) on a phone, side by side from tablets up.
+const FormActions = ({ children }) => <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">{children}</div>;
 
 function RoleSelect({ register, disabled }) {
   return (
@@ -58,19 +66,17 @@ function CreateForm({ onDone }) {
       <Field label="Username" error={errors.username?.message}>
         <input className={inputClass} autoComplete="off" autoCapitalize="none" {...register('username')} />
       </Field>
-      <Field label="Role" error={errors.role?.message}>
+      <Field label="Role" error={errors.role?.message} hint={roleHelp}>
         <RoleSelect register={register} />
       </Field>
-      <p className="-mt-2 text-xs text-slate-500">{roleHelp}</p>
-      <Field label="Temporary password" error={errors.password?.message}>
+      <Field label="Temporary password" error={errors.password?.message} hint="Tell them this password. They can change it themselves from the menu after logging in.">
         <input type="text" className={inputClass} autoComplete="off" {...register('password')} />
       </Field>
-      <p className="-mt-2 text-xs text-slate-500">Tell them this password. They can change it themselves from the menu after logging in.</p>
-      {serverError && <p role="alert" className="rounded-md bg-red-50 p-2 text-sm text-red-700">{serverError}</p>}
-      <div className="flex justify-end gap-2">
+      {serverError && <ErrorBanner>{serverError}</ErrorBanner>}
+      <FormActions>
         <Button type="button" variant="secondary" onClick={onDone}>Cancel</Button>
         <Button type="submit" disabled={save.isPending}>{save.isPending ? 'Adding…' : 'Add user'}</Button>
-      </div>
+      </FormActions>
     </form>
   );
 }
@@ -94,15 +100,14 @@ function EditForm({ user, isSelf, onDone }) {
       <Field label="Name" error={errors.name?.message}>
         <input className={inputClass} {...register('name')} />
       </Field>
-      <Field label="Role" error={errors.role?.message}>
+      <Field label="Role" error={errors.role?.message} hint={isSelf ? 'You cannot change your own role. Ask another admin.' : roleHelp}>
         <RoleSelect register={register} disabled={isSelf} />
       </Field>
-      <p className="-mt-2 text-xs text-slate-500">{isSelf ? 'You cannot change your own role. Ask another admin.' : roleHelp}</p>
-      {serverError && <p role="alert" className="rounded-md bg-red-50 p-2 text-sm text-red-700">{serverError}</p>}
-      <div className="flex justify-end gap-2">
+      {serverError && <ErrorBanner>{serverError}</ErrorBanner>}
+      <FormActions>
         <Button type="button" variant="secondary" onClick={onDone}>Cancel</Button>
         <Button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save'}</Button>
-      </div>
+      </FormActions>
     </form>
   );
 }
@@ -121,15 +126,15 @@ function ResetForm({ user, onDone }) {
   });
   return (
     <form onSubmit={handleSubmit((v) => { setServerError(''); save.mutate(v); })} className="space-y-4" noValidate>
-      <p className="text-sm text-slate-600">Choose a new password for <strong>{user.name}</strong>. Tell them what it is; they can change it after logging in.</p>
+      <p className="text-sm text-slate-600">Choose a new password for <strong className="text-navy-900">{user.name}</strong>. Tell them what it is; they can change it after logging in.</p>
       <Field label="New password" error={errors.password?.message}>
         <input type="text" className={inputClass} autoComplete="off" {...register('password')} />
       </Field>
-      {serverError && <p role="alert" className="rounded-md bg-red-50 p-2 text-sm text-red-700">{serverError}</p>}
-      <div className="flex justify-end gap-2">
+      {serverError && <ErrorBanner>{serverError}</ErrorBanner>}
+      <FormActions>
         <Button type="button" variant="secondary" onClick={onDone}>Cancel</Button>
         <Button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Set password'}</Button>
-      </div>
+      </FormActions>
     </form>
   );
 }
@@ -153,27 +158,30 @@ export default function Users() {
   const items = data?.items ?? [];
   const close = () => setModal(null);
 
-  const actions = (u, isSelf) => (
-    <>
-      <Button variant="ghost" onClick={() => setModal({ kind: 'edit', user: u })}>Edit</Button>
-      <Button variant="ghost" onClick={() => setModal({ kind: 'reset', user: u })}>Reset password</Button>
-      {!isSelf && (
-        <Button
-          variant="ghost"
-          disabled={setActive.isPending}
-          onClick={() => (u.isActive ? window.confirm(`Switch off ${u.name}? They will be logged out right away.`) && setActive.mutate({ u, isActive: false }) : setActive.mutate({ u, isActive: true }))}
-        >
-          {u.isActive ? 'Switch off' : 'Switch on'}
-        </Button>
-      )}
-    </>
-  );
-
+  const actions = (u) => {
+    const isSelf = u._id === me?._id;
+    return (
+      <div className="flex items-center gap-1">
+        <Button variant="ghost" onClick={() => setModal({ kind: 'edit', user: u })}>Edit</Button>
+        <Button variant="ghost" onClick={() => setModal({ kind: 'reset', user: u })}>Reset password</Button>
+        {!isSelf && (
+          <Button
+            variant="ghost"
+            className={u.isActive ? '!text-red-700 hover:!bg-red-50' : ''}
+            disabled={setActive.isPending}
+            onClick={() => (u.isActive ? window.confirm(`Switch off ${u.name}? They will be logged out right away.`) && setActive.mutate({ u, isActive: false }) : setActive.mutate({ u, isActive: true }))}
+          >
+            {u.isActive ? 'Switch off' : 'Switch on'}
+          </Button>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div>
-      <PageHeader title="Users" action={<Button onClick={() => setModal({ kind: 'create' })}>+ Add user</Button>} />
-      <p className="-mt-3 mb-5 max-w-2xl text-sm text-slate-500">
+      <PageHeader title="Users" action={<Button size="lg" onClick={() => setModal({ kind: 'create' })}>+ Add user</Button>} />
+      <p className="-mt-2 mb-4 max-w-2xl text-sm text-slate-600 md:-mt-4">
         People who can log in. Switching someone off logs them out straight away and keeps everything they did on record.
       </p>
 
@@ -182,66 +190,30 @@ export default function Users() {
       {data && items.length === 0 && <EmptyState>No users yet.</EmptyState>}
 
       {items.length > 0 && (
-        <ul className="space-y-3 md:hidden" data-testid="user-cards">
-          {items.map((u) => {
-            const isSelf = u._id === me?._id;
-            return (
-              <li key={u._id} className={`rounded-lg border border-slate-200 p-4 ${u.isActive ? 'bg-white' : 'bg-slate-50 text-slate-500'}`}>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="font-medium">
-                      {u.name} {isSelf && <span className="text-xs font-normal text-slate-500">(you)</span>}
-                    </div>
-                    <div className="text-sm text-slate-500">{u.username}</div>
-                  </div>
-                  <div className="flex shrink-0 gap-1.5">
-                    <Badge tone={u.role === 'admin' ? 'green' : 'slate'}>{u.role === 'admin' ? 'Admin' : 'Staff'}</Badge>
-                    <Badge tone={u.isActive ? 'green' : 'red'}>{u.isActive ? 'Active' : 'Off'}</Badge>
-                  </div>
-                </div>
-                <div className="-mx-3 mt-2 flex flex-wrap">{actions(u, isSelf)}</div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-
-      {items.length > 0 && (
-        <div className="hidden overflow-x-auto rounded-lg border border-slate-200 bg-white md:block">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Name</th>
-                <th className="px-4 py-3">Username</th>
-                <th className="px-4 py-3">Role</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Added</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {items.map((u) => {
-                const isSelf = u._id === me?._id;
-                return (
-                  <tr key={u._id} className={u.isActive ? '' : 'bg-slate-50 text-slate-500'}>
-                    <td className="px-4 py-3 font-medium">
-                      {u.name} {isSelf && <span className="ml-1 text-xs font-normal text-slate-500">(you)</span>}
-                    </td>
-                    <td className="px-4 py-3">{u.username}</td>
-                    <td className="px-4 py-3">
-                      <Badge tone={u.role === 'admin' ? 'green' : 'slate'}>{u.role === 'admin' ? 'Admin' : 'Staff'}</Badge>
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge tone={u.isActive ? 'green' : 'red'}>{u.isActive ? 'Active' : 'Off'}</Badge>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">{u.createdAt ? formatShort(u.createdAt.slice(0, 10)) : '-'}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right">{actions(u, isSelf)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          testId="user-cards"
+          rows={items}
+          actions={actions}
+          rowClass={(u) => (u.isActive ? '' : 'bg-slate-50 text-slate-500')}
+          columns={[
+            {
+              key: 'name',
+              header: 'Name',
+              card: 'title',
+              cell: (u) => (
+                <span className="inline-flex flex-wrap items-center gap-2 font-semibold">
+                  {u.name}
+                  {u._id === me?._id && <Badge tone="navy">You</Badge>}
+                  <span className="hidden basis-full text-xs font-normal text-slate-500 md:max-lg:block">{u.username}</span>
+                </span>
+              ),
+            },
+            { key: 'username', header: 'Username', cls: 'max-lg:md:hidden', cell: (u) => u.username },
+            { key: 'role', header: 'Role', card: 'title', cell: (u) => <Badge tone={u.role === 'admin' ? 'green' : 'slate'}>{u.role === 'admin' ? 'Admin' : 'Staff'}</Badge> },
+            { key: 'status', header: 'Status', card: 'title', cell: (u) => <Badge tone={u.isActive ? 'green' : 'red'}>{u.isActive ? 'Active' : 'Off'}</Badge> },
+            { key: 'added', header: 'Added', nowrap: true, cls: 'max-lg:md:hidden', cell: (u) => (u.createdAt ? formatShort(u.createdAt.slice(0, 10)) : '-') },
+          ]}
+        />
       )}
 
       {modal?.kind === 'create' && (

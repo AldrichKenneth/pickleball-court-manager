@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { get, post } from '@/api/client';
+import SidePanel from '@/components/SidePanel';
 import { Button, Field, Modal, hourLabel, inputClass, peso } from '@/components/ui';
 import { CustomerForm } from '@/pages/Customers';
 
@@ -26,12 +27,12 @@ function CustomerPicker({ customer, onChange }) {
 
   if (customer) {
     return (
-      <div className="flex items-center justify-between rounded-md border border-slate-300 bg-slate-50 px-3 py-2">
-        <div>
-          <div className="text-sm font-medium" data-testid="chosen-customer">{customer.fullName}</div>
-          <div className="text-xs text-slate-500">{customer.contactNumber}</div>
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-brand-600/30 bg-brand-50 px-3 py-2.5">
+        <div className="min-w-0">
+          <div className="truncate text-sm font-bold" data-testid="chosen-customer">{customer.fullName}</div>
+          <div className="text-xs text-slate-600">{customer.contactNumber}</div>
         </div>
-        <button type="button" className="text-xs font-medium text-brand-700 underline" onClick={() => onChange(null)}>
+        <button type="button" className="-mr-1 shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100 pointer-coarse:min-h-11" onClick={() => onChange(null)}>
           Change
         </button>
       </div>
@@ -49,21 +50,21 @@ function CustomerPicker({ customer, onChange }) {
         aria-label="Search customer"
       />
       {search && (
-        <ul className="mt-1 divide-y divide-slate-100 rounded-md border border-slate-200 bg-white text-sm">
+        <ul className="mt-1 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white text-sm shadow-card">
           {items.map((c) => (
             <li key={c._id}>
-              <button type="button" className="block w-full px-3 py-2 text-left hover:bg-slate-50" onClick={() => onChange(c)}>
-                <span className="font-medium">{c.fullName}</span>
-                <span className="ml-2 text-xs text-slate-500">{c.contactNumber}</span>
+              <button type="button" className="block min-h-11 w-full px-3 py-2 text-left hover:bg-slate-50" onClick={() => onChange(c)}>
+                <span className="font-semibold">{c.fullName}</span>
+                <span className="ml-2 text-xs text-slate-600">{c.contactNumber}</span>
               </button>
             </li>
           ))}
           {items.length === 0 && (
-            <li className="px-3 py-2 text-slate-500">{isFetching ? 'Searching…' : `No customer matches "${search}".`}</li>
+            <li className="px-3 py-2.5 text-slate-600">{isFetching ? 'Searching…' : `No customer matches "${search}".`}</li>
           )}
         </ul>
       )}
-      <button type="button" className="mt-2 text-sm font-medium text-brand-700 hover:underline" onClick={() => setAdding(true)}>
+      <button type="button" className="-ml-2 mt-1 inline-flex min-h-10 items-center rounded-lg px-2 text-sm font-semibold text-brand-700 hover:underline pointer-coarse:min-h-11" onClick={() => setAdding(true)}>
         + Add new customer
       </button>
       {adding && (
@@ -95,12 +96,6 @@ export default function BookingDrawer({ initial, courts, today, onClose, onBooke
   const [notes, setNotes] = useState('');
   const [qty, setQty] = useState({}); // add-on id -> quantity
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && !document.querySelector('[role=dialog]') && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const { data: avail, isLoading: loadingAvail } = useQuery({
     queryKey: ['availability', date, courtId],
@@ -190,22 +185,23 @@ export default function BookingDrawer({ initial, courts, today, onClose, onBooke
   const endOptions = maxEnd && startHour != null ? Array.from({ length: maxEnd - startHour }, (_, i) => startHour + 1 + i) : [];
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-slate-900/25" onMouseDown={onClose}>
-      <form
-        onSubmit={submit}
-        onMouseDown={(e) => e.stopPropagation()}
-        role="complementary"
-        aria-label="New reservation"
-        className="flex h-dvh w-full max-w-[440px] flex-col bg-white shadow-2xl"
-      >
-        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2 sm:px-6 sm:py-3">
-          <h2 className="text-lg font-semibold">New reservation</h2>
-          <button type="button" onClick={onClose} className="-mr-2 flex h-11 w-11 items-center justify-center rounded text-slate-500 hover:bg-slate-100" aria-label="Close">
-            ✕
-          </button>
+    <SidePanel
+      as="form"
+      onSubmit={submit}
+      title="New reservation"
+      onClose={onClose}
+      footer={
+        <div className="flex gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" className="flex-1" disabled={!canSubmit || book.isPending}>
+            {book.isPending ? 'Booking…' : `Book court · ${peso(total)}`}
+          </Button>
         </div>
-
-        <div className="flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6">
+      }
+    >
+      <div className="space-y-5">
           <Field label="Customer">
             <CustomerPicker customer={customer} onChange={setCustomer} />
           </Field>
@@ -257,26 +253,26 @@ export default function BookingDrawer({ initial, courts, today, onClose, onBooke
             </Field>
           </div>
           {!loadingAvail && avail && freeStarts.length === 0 && (
-            <p className="rounded-md bg-amber-50 p-2 text-sm text-amber-800">
+            <p className="rounded-lg bg-[#fff1cc] p-3 text-sm font-medium text-[#5a3b00]">
               {court?.name} has no free hours on this date. Try another court or date.
             </p>
           )}
 
           {addonItems.length > 0 && (
             <div>
-              <div className="mb-1 text-sm font-medium text-slate-700">Add-ons (optional)</div>
-              <ul className="divide-y divide-slate-100 rounded-md border border-slate-200 text-sm" data-testid="addon-list">
+              <div className="mb-1.5 text-sm font-semibold">Add-ons (optional)</div>
+              <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 text-sm" data-testid="addon-list">
                 {addonItems.map((i) => (
-                  <li key={i._id} className="flex items-center justify-between px-3 py-2">
+                  <li key={i._id} className="flex items-center justify-between gap-3 px-3 py-2">
                     <span>
-                      {i.name} <span className="text-slate-500">{peso(i.unitPrice)}</span>
+                      {i.name} <span className="text-slate-600">{peso(i.unitPrice)}</span>
                     </span>
                     <span className="flex items-center gap-2">
-                      <button type="button" className="h-7 w-7 rounded border border-slate-300" aria-label={`Fewer ${i.name}`} onClick={() => setQtyFor(i._id, (qty[i._id] ?? 0) - 1)}>
+                      <button type="button" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-lg font-semibold hover:bg-slate-50 pointer-coarse:h-11 pointer-coarse:w-11" aria-label={`Fewer ${i.name}`} onClick={() => setQtyFor(i._id, (qty[i._id] ?? 0) - 1)}>
                         −
                       </button>
-                      <span className="w-5 text-center">{qty[i._id] ?? 0}</span>
-                      <button type="button" className="h-7 w-7 rounded border border-slate-300" aria-label={`More ${i.name}`} onClick={() => setQtyFor(i._id, (qty[i._id] ?? 0) + 1)}>
+                      <span className="num w-6 text-center font-semibold">{qty[i._id] ?? 0}</span>
+                      <button type="button" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-lg font-semibold hover:bg-slate-50 pointer-coarse:h-11 pointer-coarse:w-11" aria-label={`More ${i.name}`} onClick={() => setQtyFor(i._id, (qty[i._id] ?? 0) + 1)}>
                         +
                       </button>
                     </span>
@@ -287,10 +283,10 @@ export default function BookingDrawer({ initial, courts, today, onClose, onBooke
           )}
 
           <div>
-            <div className="mb-1 text-sm font-medium text-slate-700">Price</div>
-            <div className="rounded-md border border-slate-200 text-sm" data-testid="price-table">
+            <div className="mb-1.5 text-sm font-semibold">Price</div>
+            <div className="overflow-hidden rounded-xl border border-slate-200 text-sm" data-testid="price-table">
               {hours.map((h) => (
-                <div key={h} className="flex justify-between border-b border-slate-100 px-3 py-1.5">
+                <div key={h} className="num flex justify-between border-b border-slate-100 px-3 py-2">
                   <span>
                     {hourLabel(h)} – {hourLabel(h + 1)}
                   </span>
@@ -298,23 +294,23 @@ export default function BookingDrawer({ initial, courts, today, onClose, onBooke
                 </div>
               ))}
               {addOnLines.map((a) => (
-                <div key={a.item} className="flex justify-between border-b border-slate-100 px-3 py-1.5">
+                <div key={a.item} className="num flex justify-between border-b border-slate-100 px-3 py-2">
                   <span>
                     {a.name} × {a.qty}
                   </span>
                   <span>{peso(a.qty * a.unitPrice)}</span>
                 </div>
               ))}
-              {hours.length === 0 && <div className="px-3 py-2 text-slate-500">Choose a free hour.</div>}
-              <div className="flex justify-between bg-slate-50 px-3 py-2 font-semibold">
+              {hours.length === 0 && <div className="px-3 py-2.5 text-slate-600">Choose a free hour.</div>}
+              <div className="flex items-center justify-between bg-brand-50 px-3 py-3 font-bold">
                 <span>Total</span>
-                <span data-testid="total">{peso(total)}</span>
+                <span className="num text-lg" data-testid="total">{peso(total)}</span>
               </div>
             </div>
           </div>
 
           <div>
-            <div className="mb-1 text-sm font-medium text-slate-700">Deposit (optional)</div>
+            <div className="mb-1.5 text-sm font-semibold">Deposit (optional)</div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <input
@@ -325,7 +321,7 @@ export default function BookingDrawer({ initial, courts, today, onClose, onBooke
                   value={depositText}
                   onChange={(e) => setDepositText(e.target.value)}
                 />
-                {depositError && <span className="mt-1 block text-xs text-red-600">{depositError}</span>}
+                {depositError && <span className="mt-1 block text-xs font-medium text-red-700">{depositError}</span>}
               </div>
               <select className={inputClass} aria-label="Payment method" value={method} onChange={(e) => setMethod(e.target.value)}>
                 <option value="cash">Cash</option>
@@ -349,21 +345,11 @@ export default function BookingDrawer({ initial, courts, today, onClose, onBooke
           </Field>
 
           {error && (
-            <p className="rounded-md bg-red-50 p-2 text-sm text-red-700" role="alert">
+            <p className="rounded-lg bg-[#fde8e6] p-3 text-sm font-medium text-[#8a1f19]" role="alert">
               {error}
             </p>
           )}
-        </div>
-
-        <div className="flex gap-2 border-t border-slate-200 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" className="flex-1" disabled={!canSubmit || book.isPending}>
-            {book.isPending ? 'Booking…' : `Book court · ${peso(total)}`}
-          </Button>
-        </div>
-      </form>
-    </div>
+      </div>
+    </SidePanel>
   );
 }

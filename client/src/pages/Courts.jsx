@@ -51,16 +51,16 @@ function CourtForm({ court, onDone }) {
   return (
     <form onSubmit={handleSubmit((v) => save.mutate(v))} className="space-y-4">
       <Field label="Name" error={errors.name?.message}>
-        <input className={inputClass} {...register('name')} />
+        <input className={inputClass} autoComplete="off" {...register('name')} />
       </Field>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Type">
           <select className={inputClass} {...register('type')}>
             <option value="outdoor">Outdoor</option>
             <option value="indoor">Indoor</option>
           </select>
         </Field>
-        <Field label="Status">
+        <Field label="Status" hint="Courts under maintenance cannot be booked.">
           <select className={inputClass} {...register('status')}>
             <option value="active">Active</option>
             <option value="maintenance">Maintenance</option>
@@ -69,15 +69,19 @@ function CourtForm({ court, onDone }) {
         <Field label="Off-peak rate (₱/hr)" error={errors.offPeakRate?.message}>
           <input className={inputClass} inputMode="numeric" {...register('offPeakRate')} />
         </Field>
-        <Field label="Peak rate (₱/hr)" error={errors.peakRate?.message}>
+        <Field label="Peak rate (₱/hr)" error={errors.peakRate?.message} hint="Peak hours are set in Settings.">
           <input className={inputClass} inputMode="numeric" {...register('peakRate')} />
         </Field>
       </div>
       <Field label="Notes">
         <input className={inputClass} {...register('notes')} />
       </Field>
-      {serverError && <p className="rounded-md bg-red-50 p-2 text-sm text-red-700">{serverError}</p>}
-      <div className="flex justify-end gap-2">
+      {serverError && (
+        <p role="alert" className="rounded-lg bg-[#fde8e6] p-3 text-sm font-medium text-[#8a1f19]">
+          {serverError}
+        </p>
+      )}
+      <div className="flex justify-end gap-2 pt-1">
         <Button type="button" variant="secondary" onClick={onDone}>
           Cancel
         </Button>
@@ -95,7 +99,7 @@ function Grip(props) {
   return (
     <button
       type="button"
-      className="flex h-11 w-9 shrink-0 cursor-grab pointer-coarse:h-11 pointer-coarse:w-11 touch-none items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 active:cursor-grabbing sm:h-9 pointer-coarse:h-11 pointer-coarse:h-11"
+      className="flex h-11 w-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-l-xl text-slate-500 hover:bg-slate-100 hover:text-navy-900 active:cursor-grabbing pointer-coarse:w-11"
       {...props}
     >
       <svg viewBox="0 0 20 20" className="h-5 w-5" fill="currentColor" aria-hidden="true">
@@ -114,7 +118,7 @@ function Arrow({ dir, disabled, onClick, label }) {
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="flex h-11 w-9 items-center justify-center rounded pointer-coarse:w-11 text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent sm:h-9 sm:w-8"
+      className="flex h-11 w-9 items-center justify-center text-slate-600 last:rounded-r-xl hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent pointer-coarse:w-11"
     >
       <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <path d={dir === 'up' ? 'M5 12l5-5 5 5' : 'M5 8l5 5 5-5'} strokeLinecap="round" strokeLinejoin="round" />
@@ -123,42 +127,59 @@ function Arrow({ dir, disabled, onClick, label }) {
   );
 }
 
+// Rates read as two small tags under the court's name, so the right side is left for Edit and Delete alone.
+const RateTag = ({ label, value }) => (
+  <span className="inline-flex items-baseline gap-1.5 rounded-md bg-slate-50 px-2 py-1 text-xs ring-1 ring-slate-200">
+    <span className="font-medium text-slate-500">{label}</span>
+    <span className="num font-bold text-navy-900">{peso(value)}</span>
+    <span className="font-medium text-slate-500">/hr</span>
+  </span>
+);
+
 function CourtRow({ court, index, count, canOrder, onMove, onEdit, onDelete }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: court._id,
     disabled: !canOrder,
   });
+  const active = court.status === 'active';
   return (
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`flex flex-wrap items-center gap-x-3 gap-y-1 bg-white px-2 py-2 sm:px-3 ${isDragging ? 'relative z-10 shadow-lg ring-1 ring-brand-500' : ''}`}
+      className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border bg-white p-3 shadow-card ${
+        isDragging ? 'relative z-10 border-brand-600 shadow-lift' : 'border-slate-200'
+      }`}
       data-testid="court-row"
     >
-      {canOrder && <Grip aria-label={`Drag to move ${court.name}`} {...attributes} {...listeners} />}
-      <div className="min-w-0 flex-1 basis-40">
-        <div className="truncate font-medium">{court.name}</div>
-        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
-          <span className="capitalize">{court.type}</span>
-          <Badge tone={court.status === 'active' ? 'green' : 'amber'}>{court.status}</Badge>
-        </div>
-      </div>
-      <div className="text-xs text-slate-600 sm:w-44 sm:text-sm">
-        <span className="text-slate-400">Off-peak</span> {peso(court.offPeakRate)}
-        <span className="mx-1 text-slate-300">·</span>
-        <span className="text-slate-400">Peak</span> {peso(court.peakRate)}
-      </div>
-      <div className="ml-auto flex items-center">
-        {canOrder && (
-          <>
+      {canOrder && (
+        <div className="flex shrink-0 items-center rounded-xl bg-slate-50 ring-1 ring-slate-200">
+          <Grip aria-label={`Drag to move ${court.name}`} {...attributes} {...listeners} />
+          <div className="flex">
             <Arrow dir="up" label={`Move ${court.name} up`} disabled={index === 0} onClick={() => onMove(index, index - 1)} />
             <Arrow dir="down" label={`Move ${court.name} down`} disabled={index === count - 1} onClick={() => onMove(index, index + 1)} />
-          </>
-        )}
-        <Button variant="ghost" onClick={() => onEdit(court)}>
+          </div>
+        </div>
+      )}
+      <div className="min-w-0 flex-1 basis-44">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="truncate text-base font-bold">{court.name}</span>
+          <Badge tone={active ? 'green' : 'amber'}>{active ? 'Active' : 'Maintenance'}</Badge>
+          <span className="text-sm capitalize text-slate-600">{court.type}</span>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-1.5 md:hidden">
+          <RateTag label="Off-peak" value={court.offPeakRate} />
+          <RateTag label="Peak" value={court.peakRate} />
+        </div>
+      </div>
+      <div className="hidden shrink-0 items-center gap-1.5 md:flex">
+        <RateTag label="Off-peak" value={court.offPeakRate} />
+        <RateTag label="Peak" value={court.peakRate} />
+      </div>
+      <div className="flex w-full justify-end gap-2 border-t border-slate-100 pt-2 md:w-auto md:border-0 md:pt-0">
+        <Button variant="secondary" onClick={() => onEdit(court)}>
           Edit
         </Button>
-        <Button variant="ghost" onClick={() => onDelete(court)}>
+        <Button variant="secondary" onClick={() => onDelete(court)} className="text-red-800 ring-red-300! hover:bg-red-50">
           Delete
         </Button>
       </div>
@@ -221,20 +242,26 @@ export default function Courts() {
 
   return (
     <div>
-      <PageHeader title="Courts" action={<Button onClick={() => setEditing({})}>Add court</Button>} />
+      <PageHeader
+        title="Courts"
+        sub={courts.length > 0 ? `${courts.length} ${courts.length === 1 ? 'court' : 'courts'}` : undefined}
+        action={<Button size="lg" onClick={() => setEditing({})}>Add court</Button>}
+      />
       {isLoading && <Loading />}
       {error && <ErrorState error={error} />}
-      {!isLoading && !error && courts.length === 0 && <EmptyState>No courts yet. Add your first court.</EmptyState>}
+      {!isLoading && !error && courts.length === 0 && (
+        <EmptyState action={<Button size="lg" onClick={() => setEditing({})}>Add court</Button>}>No courts yet. Add your first court.</EmptyState>
+      )}
       {courts.length > 0 && (
         <>
           {canOrder && courts.length > 1 && (
-            <p className="mb-2 text-sm text-slate-500">
+            <p className="mb-3 text-sm text-slate-600">
               Drag a court by its handle, or use the arrows, to set the order shown on the schedule and in reports.
             </p>
           )}
           <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={onDragEnd}>
             <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-              <ul className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 bg-white">
+              <ul className="space-y-3">
                 {courts.map((c, i) => (
                   <CourtRow
                     key={c._id}

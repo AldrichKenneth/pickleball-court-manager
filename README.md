@@ -1,7 +1,19 @@
-# Pickleball Court Rental Manager
+# The Pickle Yard
+
+Court management for a pickleball venue.
 
 Admin and staff web app for booking pickleball courts by the hour, recording payments and seeing daily revenue.
 MERN stack: MongoDB (local), Express 5, React 19 (Vite), Node.js. Plain JavaScript.
+
+## Look and feel
+
+- Palette from the logo: navy `#0E1A3D`, court green `#1B8045`, pickleball lime `#7ACF27` (the lime is for the live dot and highlights, never for text on white). The tokens live in `client/src/index.css`.
+- Font: Plus Jakarta Sans, bundled with the app (works offline). Icons: Lucide, used in the navigation only.
+- Navigation: grouped sidebar on desktops (1280px and up), a narrow labelled rail on tablets, a bottom tab bar on phones with a raised New button and a More sheet.
+- Dashboard: today at a glance. Four numbers, the courts on a timeline (a row per court on phones), what needs attention, who plays next, and revenue for 7, 30 or 90 days.
+- Schedule: courts across, hours down, bookings as blocks that span their hours, a NOW line and shaded peak hours. Phones and tablets get a day strip and court chips (pick one court to give it the whole width). Booking details open as a bottom sheet on phones, slide in on tablets and dock beside the grid on screens 1440px and wider. With the grid focused, the arrow keys move between slots.
+- Search: press Ctrl+K (Cmd+K on a Mac) or use the search box to find a customer or a reservation.
+- The app can be added to a phone or tablet home screen (icons and manifest are in `client/public`).
 
 ## What is in the app
 
@@ -9,7 +21,7 @@ MERN stack: MongoDB (local), Express 5, React 19 (Vite), Node.js. Plain JavaScri
 |---|---|
 | Login | HttpOnly cookie (also accepts a Bearer token for API clients), admin and staff roles. Anyone can change their own password from the menu. |
 | Booking | Schedule grid (hour by hour, per court), New reservation drawer, Walk-in button. Double-booking is impossible: a unique partial index on slots rejects it. |
-| Reservations | List with filters, details page, payments (add and void), cancel, completed, no-show, reopen, add-ons, notes |
+| Reservations | List with filters, details page, payments (add and void), cancel, completed, no-show, reopen, add-ons, notes. Admins can also delete a reservation for good (test bookings, staff mistakes); a log of who deleted what, when and why is kept under Deleted records |
 | Customers and catalog | Customers (soft delete, history page), Courts (rates, maintenance, drag to reorder), Add-ons (optional rentals), Settings (open hours, peak hours) |
 | Dashboard and Reports | Today at a glance, revenue (money collected), court utilization, unpaid balances and refunds due |
 | Users (admin) | Add staff, change name or role, reset a forgotten password, switch accounts off (logs them out at once) |
@@ -173,6 +185,14 @@ npm run dev
 ```
 
 Close that terminal (or run `Remove-Item Env:MONGODB_URI`) to go back to your real database.
+
+### Deleting a reservation (admin only)
+
+`DELETE /api/reservations/:id` (body `{ "reason": "..." }`, optional) removes the reservation, its hours and its payments. Because payments live inside the
+reservation, the dashboard, every report, the customer's history and their booking count all drop by exactly that booking. Staff get 403 and never see the
+button. Before anything is removed, a row is written to the `deletionlogs` collection (code, customer, court, time, total, amount paid, reason, who and when);
+admins read it at `GET /api/reservations/deletions` or under **Deleted records** on the Reservations screen. Reservation codes of deleted bookings are not reused.
+Cancelling is still the right choice when the money should stay on record. Customer notes are limited to 120 characters.
 
 ### Court order and CSV export
 

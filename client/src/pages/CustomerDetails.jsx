@@ -1,21 +1,21 @@
 // One customer: contact info, totals and booking history.
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { get } from '@/api/client';
 import { PaymentBadge, StatusBadge } from '@/components/reservationBits';
-import { DataTable, EmptyState, ErrorState, Loading, PageHeader, hourLabel, peso } from '@/components/ui';
+import { Badge, DataTable, EmptyState, ErrorState, Loading, PageHeader, hourLabel, peso } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
 
-const Stat = ({ label, value }) => (
-  <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
-    <div className="text-xs text-slate-500">{label}</div>
-    <div className="text-lg font-semibold">{value}</div>
+const Stat = ({ label, value, warn }) => (
+  <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-card">
+    <div className="text-xs font-medium text-slate-500">{label}</div>
+    <div className={`num mt-0.5 text-lg font-bold md:text-xl ${warn ? 'text-[#8a1f19]' : ''}`}>{value}</div>
   </div>
 );
+const looksLikePhone = (s) => /^[+\d][\d\s()-]{5,}$/.test(s ?? '');
 
 export default function CustomerDetails() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const { data: customer, error } = useQuery({ queryKey: ['customer', id], queryFn: () => get(`/customers/${id}`) });
   const { data: history, isLoading } = useQuery({ queryKey: ['customer-reservations', id], queryFn: () => get(`/customers/${id}/reservations`) });
 
@@ -29,39 +29,73 @@ export default function CustomerDetails() {
 
   return (
     <div>
-      <Link to="/customers" className="mb-1 inline-block py-3 text-sm text-slate-500 hover:underline">
-        ← All customers
+      <Link to="/customers" className="-ml-1 mb-1 inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-sm font-semibold text-brand-700 hover:underline">
+        <span aria-hidden="true">←</span> All customers
       </Link>
       <PageHeader title={customer.fullName} />
-      <p className="-mt-4 mb-6 text-sm text-slate-500">
-        {customer.contactNumber}
-        {customer.email ? ` · ${customer.email}` : ''}
-        {customer.notes ? ` · ${customer.notes}` : ''}
-        {!customer.isActive && ' · Removed'}
-      </p>
 
-      <div className="mb-6 grid max-w-2xl grid-cols-3 gap-3">
+      <section aria-label="Contact details" className="mb-4 max-w-3xl rounded-2xl border border-slate-200 bg-white p-4 shadow-card md:p-5">
+        <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
+          <div>
+            <dt className="text-xs font-medium text-slate-500">Contact number</dt>
+            <dd className="num mt-0.5 font-semibold">
+              {looksLikePhone(customer.contactNumber) ? (
+                <a href={`tel:${customer.contactNumber.replace(/[^\d+]/g, '')}`} className="inline-flex min-h-11 items-center text-brand-700 hover:underline md:min-h-0">
+                  {customer.contactNumber}
+                </a>
+              ) : (
+                customer.contactNumber
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs font-medium text-slate-500">Email</dt>
+            <dd className="mt-0.5 break-all font-semibold">{customer.email || <span className="font-normal text-slate-500">None</span>}</dd>
+          </div>
+          <div className="sm:col-span-2">
+            <dt className="text-xs font-medium text-slate-500">Notes</dt>
+            <dd className="mt-0.5">{customer.notes || <span className="text-slate-500">None</span>}</dd>
+          </div>
+        </dl>
+        {!customer.isActive && (
+          <p className="mt-3 text-sm">
+            <Badge tone="slate">Removed</Badge> <span className="text-slate-600">This customer was removed. Their bookings are kept.</span>
+          </p>
+        )}
+      </section>
+
+      <div className="mb-6 grid max-w-3xl grid-cols-3 gap-2 sm:gap-3">
         <Stat label="Bookings" value={counted.length} />
         <Stat label="Paid so far" value={peso(spent)} />
-        <Stat label="Still owing" value={peso(owing)} />
+        <Stat label="Still owing" value={peso(owing)} warn={owing > 0} />
       </div>
 
-      <h2 className="mb-2 text-sm font-semibold">Booking history</h2>
+      <h2 className="mb-3 text-lg font-bold">Booking history</h2>
       {isLoading && <Loading />}
-      {!isLoading && items.length === 0 && <EmptyState>No bookings yet.</EmptyState>}
+      {!isLoading && items.length === 0 && (
+        <EmptyState
+          action={
+            <Link to="/schedule?book=1" className="inline-flex min-h-10 items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 pointer-coarse:min-h-11">
+              New reservation
+            </Link>
+          }
+        >
+          No bookings yet.
+        </EmptyState>
+      )}
       {items.length > 0 && (
         <DataTable
           testId="history-table"
           rows={items}
-          onRowClick={(r) => navigate(`/reservations/${r._id}`)}
+          rowHref={(r) => `/reservations/${r._id}`}
           columns={[
             { key: 'code', header: 'Code', nowrap: true, cell: (r) => <span className="font-medium">{r.reservationCode}</span> },
             { key: 'date', header: 'Date', nowrap: true, card: 'title', cell: (r) => formatDate(r.date) },
             { key: 'time', header: 'Time', nowrap: true, cell: (r) => `${hourLabel(r.startHour)}–${hourLabel(r.endHour)}` },
-            { key: 'court', header: 'Court', cell: (r) => r.court?.name },
-            { key: 'total', header: 'Total', align: 'right', cell: (r) => peso(r.totalAmount) },
-            { key: 'status', header: 'Status', cell: (r) => <StatusBadge status={r.status} /> },
-            { key: 'payment', header: 'Payment', card: 'title', cell: (r) => <PaymentBadge r={r} /> },
+            { key: 'court', header: 'Court', nowrap: true, cell: (r) => r.court?.name },
+            { key: 'status', header: 'Status', nowrap: true, cell: (r) => <StatusBadge status={r.status} /> },
+            { key: 'payment', header: 'Payment', nowrap: true, card: 'title', cell: (r) => <PaymentBadge r={r} /> },
+            { key: 'total', header: 'Total', align: 'right', strong: true, cell: (r) => peso(r.totalAmount) },
           ]}
         />
       )}

@@ -1,221 +1,115 @@
-// Dashboard: today at a glance. Everything here comes from /dashboard/summary plus two small report calls.
-import { Link, useNavigate } from 'react-router';
+// Dashboard: today at a glance. A greeting, four numbers, every court's day, what needs attention, what is next
+// and the revenue trend. Phones get a dark summary card and the lists first; desktops get a row of cards.
+import { useNavigate } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { get } from '@/api/client';
-import { ChartTable, RevenueChart, UtilizationRows } from '@/components/charts';
-import { PaymentBadge, StatusBadge } from '@/components/reservationBits';
-import { Badge, Button, DataTable, EmptyState, ErrorState, Loading, PageHeader, hourLabel, peso } from '@/components/ui';
-import { addDays, formatDate, formatDay, manilaToday } from '@/lib/dates';
+import { useAuth } from '@/context/AuthContext';
+import { ErrorState, useMediaQuery } from '@/components/ui';
+import { NewReservationButton, WalkInButton } from '@/components/QuickActions';
+import { manilaClock, useNow, useVenueStatus } from '@/components/shell/hooks';
+import { BookingsCard, CollectedCard, MonthCard, PhoneHero, UnpaidCard } from '@/components/dashboard/Stats';
+import TodayOnCourt from '@/components/dashboard/TodayOnCourt';
+import { NeedsAttention, UpNext } from '@/components/dashboard/Lists';
+import RevenuePanel from '@/components/dashboard/RevenuePanel';
+import { manilaToday } from '@/lib/dates';
+import { firstName, greeting, pctChange, previousMonthRange, rangeLabel, sum } from '@/lib/dashboard';
+import { hourLabel } from '@/components/ui';
 
-function Stat({ label, value, note, tone = 'default', testId }) {
-  return (
-    <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-3 sm:p-5" data-testid={testId}>
-      <div className="text-xs text-slate-500 sm:text-sm">{label}</div>
-      <div className={`mt-1 truncate text-2xl font-semibold sm:text-3xl ${tone === 'danger' ? 'text-red-600' : 'text-slate-900'}`}>{value}</div>
-      <div className="mt-1 text-xs text-slate-500 sm:text-sm">{note}</div>
-    </div>
-  );
-}
-
-function Card({ title, action, children, testId }) {
-  return (
-    <section className="rounded-lg border border-slate-200 bg-white p-5" data-testid={testId}>
-      <div className="mb-3 flex items-baseline justify-between gap-2">
-        <h2 className="text-base font-semibold">{title}</h2>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-const monthRange = (monthFrom, date) => {
-  const fmt = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
-  return monthFrom === date ? fmt(date) : `${fmt(monthFrom)} to ${new Date(`${date}T00:00:00Z`).getUTCDate()}`;
-};
+const longDate = (date) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const clock12 = (ms) => new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' }).format(new Date(ms));
 
 export default function Dashboard() {
+  const { user } = useAuth();
   const navigate = useNavigate();
+  const now = useNow();
+  const clock = manilaClock(now);
   const today = manilaToday();
-  const weekFrom = addDays(today, -6);
+  const venue = useVenueStatus();
+  const phone = !useMediaQuery('(min-width: 768px)');
+  const monthFrom = `${today.slice(0, 7)}-01`;
+  const prev = previousMonthRange(today);
 
-  const summary = useQuery({
-    queryKey: ['dashboard-summary', today],
-    queryFn: () => get('/dashboard/summary', { date: today }),
-    placeholderData: keepPreviousData,
-    refetchInterval: 60_000,
-  });
-  const week = useQuery({
-    queryKey: ['revenue', weekFrom, today, 'day'],
-    queryFn: () => get('/reports/revenue', { from: weekFrom, to: today, groupBy: 'day' }),
-    placeholderData: keepPreviousData,
-    refetchInterval: 60_000,
-  });
-  const util = useQuery({
-    queryKey: ['utilization', today, today],
-    queryFn: () => get('/reports/utilization', { from: today, to: today }),
-    placeholderData: keepPreviousData,
-    refetchInterval: 60_000,
-  });
+  const live = { placeholderData: keepPreviousData, refetchInterval: 60_000 };
+  const summary = useQuery({ queryKey: ['dashboard-summary', today], queryFn: () => get('/dashboard/summary', { date: today }), ...live });
+  const day = useQuery({ queryKey: ['schedule', today, 'dashboard'], queryFn: () => get('/schedule', { date: today }), ...live });
+  const util = useQuery({ queryKey: ['utilization', today, today], queryFn: () => get('/reports/utilization', { from: today, to: today }), ...live });
+  const month = useQuery({ queryKey: ['revenue', monthFrom, today, 'day'], queryFn: () => get('/reports/revenue', { from: monthFrom, to: today, groupBy: 'day' }), ...live });
+  const lastMonth = useQuery({ queryKey: ['revenue', prev.from, prev.to, 'day'], queryFn: () => get('/reports/revenue', { from: prev.from, to: prev.to, groupBy: 'day' }), placeholderData: keepPreviousData, staleTime: 10 * 60_000 });
 
   const s = summary.data;
-  const bars = (week.data?.series ?? []).map((b) => ({ ...b, label: formatDay(b.key), fullLabel: formatDate(b.key) }));
+  const nowHour = day.data?.now.hour ?? clock.hour;
+  const courtsInPlay = day.data ? day.data.courts.filter((c) => c.hours.some((h) => h.hour === nowHour && h.reservation?.status === 'reserved' && h.state === 'booked')).length : 0;
+  const change = month.data && lastMonth.data ? pctChange(sum(month.data.series), lastMonth.data.total) : null;
+  const previousLabel = rangeLabel(prev.from, prev.to);
+  const pendingToday = s ? Math.max(s.reservationsToday.bookedAmount - s.collectedToday, 0) : 0;
+  const hasAttention = (s?.needsPayment.length ?? 0) > 0;
+
+  const venueText = !venue ? '' : venue.open ? `Open until ${hourLabel(venue.closeHour)}` : clock.hour < venue.openHour ? `Opens at ${hourLabel(venue.openHour)}` : 'Closed for today';
+  const updated = summary.dataUpdatedAt ? clock12(summary.dataUpdatedAt) : null;
+  const refresh = () => Promise.all([summary.refetch(), day.refetch(), util.refetch(), month.refetch()]);
+
+  const attention = <NeedsAttention s={s} today={today} nowHour={nowHour} nowMinute={clock.minute} />;
+  const upNext = <UpNext s={s} settings={venue} nowHour={nowHour} />;
 
   return (
-    <div>
-      <PageHeader
-        title="Dashboard"
-        action={<Button onClick={() => navigate('/schedule?book=1')}>+ New reservation</Button>}
-      />
-      <p className="-mt-4 mb-6 text-sm text-slate-500">{formatDate(today)}</p>
-
-      {summary.error && (
-        <div className="mb-4">
-          <ErrorState error={summary.error} />
+    <div className="space-y-4 sm:space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <h1 className="text-[28px] font-extrabold leading-tight tracking-tight sm:text-[34px]">
+            {greeting(clock.hour)}, {firstName(user?.name)}
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            {longDate(today)}
+            {venueText && ` · ${venueText}`}
+          </p>
+          <p className="text-xs text-slate-600" role="status">
+            {summary.isError && s ? `Could not refresh. Showing the numbers from ${updated}.` : updated ? `Updated ${updated}` : ''}
+            {updated && (
+              <button type="button" onClick={refresh} className="ml-2 inline-flex min-h-8 items-center font-semibold text-brand-700 hover:underline pointer-coarse:min-h-11">
+                Refresh
+              </button>
+            )}
+          </p>
         </div>
+        <div className="flex items-center gap-2">
+          <WalkInButton onClick={() => navigate('/schedule?walkin=1')} />
+          <div className="hidden md:block">
+            <NewReservationButton onClick={() => navigate('/schedule?book=1')} />
+          </div>
+        </div>
+      </div>
+
+      {summary.error && !s && <ErrorState error={summary.error} />}
+
+      {phone ? (
+        <>
+          <PhoneHero s={s} util={util.data} courtsInPlay={courtsInPlay} courtsTotal={day.data?.courts.length ?? 0} />
+          {hasAttention && attention}
+          <div className="grid grid-cols-2 gap-3">
+            <MonthCard s={s} daily={month.data?.series} change={change} previousLabel={previousLabel} />
+            <UnpaidCard s={s} />
+          </div>
+          <TodayOnCourt query={day} nowMinute={clock.minute} />
+          {upNext}
+          <RevenuePanel today={today} pendingToday={pendingToday} />
+          {!hasAttention && attention}
+        </>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+            <BookingsCard s={s} util={util.data} />
+            <CollectedCard s={s} />
+            <MonthCard s={s} daily={month.data?.series} change={change} previousLabel={previousLabel} />
+            <UnpaidCard s={s} />
+          </div>
+          <TodayOnCourt query={day} nowMinute={clock.minute} />
+          <div className="grid gap-4 sm:gap-5 md:grid-cols-2 xl:grid-cols-3">
+            <RevenuePanel today={today} pendingToday={pendingToday} className="md:col-span-2 xl:col-span-1" />
+            {attention}
+            {upNext}
+          </div>
+        </>
       )}
-
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <Stat
-          testId="stat-reservations"
-          label="Reservations today"
-          value={s ? s.reservationsToday.count : '…'}
-          note={s ? `${s.reservationsToday.hours} court-${s.reservationsToday.hours === 1 ? 'hour' : 'hours'} booked` : ' '}
-        />
-        <Stat
-          testId="stat-collected"
-          label="Collected today"
-          value={s ? peso(s.collectedToday) : '…'}
-          note={s ? `of ${peso(s.reservationsToday.bookedAmount)} booked today` : ' '}
-        />
-        <Stat
-          testId="stat-month"
-          label="This month"
-          value={s ? peso(s.collectedMonth) : '…'}
-          note={s ? monthRange(s.monthFrom, s.date) : ' '}
-        />
-        <Stat
-          testId="stat-unpaid"
-          tone={s && s.unpaid.balance > 0 ? 'danger' : 'default'}
-          label="Unpaid balance"
-          value={s ? peso(s.unpaid.balance) : '…'}
-          note={s ? `across ${s.unpaid.count} ${s.unpaid.count === 1 ? 'reservation' : 'reservations'}` : ' '}
-        />
-      </div>
-
-      <div className="mt-6">
-        <Card
-          testId="today-table"
-          title="Today's reservations"
-          action={
-            <Link to="/reservations" className="inline-block py-2 text-sm font-medium text-brand-700 hover:underline">
-              View all reservations →
-            </Link>
-          }
-        >
-          {s && s.reservations.length === 0 && (
-            <EmptyState>
-              No reservations today yet.{' '}
-              <Link to="/schedule" className="font-medium text-brand-700 hover:underline">
-                Open the schedule
-              </Link>{' '}
-              to book a court.
-            </EmptyState>
-          )}
-          {s && s.reservations.length > 0 && (
-            <div className="-mx-2">
-              <DataTable
-                bordered={false}
-                pad="px-2 py-2.5"
-                testId="today-rows"
-                rows={s.reservations}
-                onRowClick={(r) => navigate(`/reservations/${r._id}`)}
-                columns={[
-                  { key: 'time', header: 'Time', nowrap: true, card: 'title', cell: (r) => <span className="font-medium">{hourLabel(r.startHour)}–{hourLabel(r.endHour)}</span> },
-                  { key: 'court', header: 'Court', cell: (r) => r.court?.name },
-                  { key: 'customer', header: 'Customer', cell: (r) => r.customer?.fullName },
-                  { key: 'hours', header: 'Hours', align: 'right', card: 'hide', cell: (r) => r.hours },
-                  { key: 'amount', header: 'Amount', align: 'right', cell: (r) => peso(r.totalAmount) },
-                  { key: 'payment', header: 'Payment', card: 'title', cell: (r) => <PaymentBadge r={r} /> },
-                  { key: 'status', header: 'Status', cell: (r) => <StatusBadge status={r.status} /> },
-                ]}
-              />
-            </div>
-          )}
-          {!s && !summary.error && <Loading />}
-        </Card>
-      </div>
-
-      <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card
-          testId="week-chart"
-          title="Revenue, last 7 days"
-          action={week.data && <span className="text-sm font-semibold">{peso(week.data.total)}</span>}
-        >
-          {week.error && <ErrorState error={week.error} />}
-          {week.data && (
-            <>
-              <RevenueChart rows={bars} highlightLast height={200} ariaLabel={`Money collected per day for the last 7 days, ${peso(week.data.total)} in total`} />
-              <ChartTable
-                caption="Money collected per day, last 7 days"
-                rows={bars}
-                columns={[
-                  { key: 'fullLabel', label: 'Day' },
-                  { key: 'count', label: 'Payments', right: true },
-                  { key: 'total', label: 'Collected', right: true, render: (r) => peso(r.total) },
-                ]}
-              />
-            </>
-          )}
-          {!week.data && !week.error && <Loading />}
-        </Card>
-
-        <Card testId="util-card" title="Court utilization today">
-          {util.error && <ErrorState error={util.error} />}
-          {util.data && (
-            <>
-              <UtilizationRows courts={util.data.courts} />
-              <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">
-                Open hours: {hourLabel(util.data.openHour)} to {hourLabel(util.data.closeHour)} (from Settings)
-              </p>
-            </>
-          )}
-          {!util.data && !util.error && <Loading />}
-        </Card>
-
-        <Card
-          testId="needs-payment"
-          title="Needs payment"
-          action={
-            <Link to="/reports?tab=unpaid" className="inline-block py-3 text-sm font-medium text-brand-700 hover:underline">
-              View all unpaid →
-            </Link>
-          }
-        >
-          {s && s.needsPayment.length === 0 && <p className="text-sm text-slate-500">Nothing outstanding. Every reservation is paid up.</p>}
-          {s && s.needsPayment.length > 0 && (
-            <ul className="divide-y divide-slate-100">
-              {s.needsPayment.map((r) => (
-                <li key={r._id}>
-                  <Link to={`/reservations/${r._id}`} className="flex items-center justify-between gap-3 py-2.5 hover:bg-slate-50">
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium text-slate-900">{r.customer?.fullName}</span>
-                      <span className="block text-xs text-slate-500">
-                        {r.date === today ? 'Today' : formatDate(r.date)}, {hourLabel(r.startHour)} · {r.court?.name}
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-right">
-                      <span className="block text-sm font-semibold text-red-600">{peso(r.balance)}</span>
-                      {r.overdue && <Badge tone="red">Overdue</Badge>}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-          {!s && !summary.error && <Loading />}
-        </Card>
-      </div>
     </div>
   );
 }

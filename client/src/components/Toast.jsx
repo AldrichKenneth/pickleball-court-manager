@@ -21,7 +21,7 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 p-4 sm:items-end" aria-live="polite" data-testid="toasts">
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:items-end md:pb-6" aria-live="polite" data-testid="toasts">
         {items.map((t) => (
           <ToastItem key={t.id} toast={t} onDismiss={dismiss} />
         ))}
@@ -39,15 +39,13 @@ function ToastItem({ toast, onDismiss }) {
   return (
     <div
       role={isError ? 'alert' : 'status'}
-      className={`pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-lg border px-4 py-3 text-sm shadow-lg ${
-        isError ? 'border-red-200 bg-red-50 text-red-800' : 'border-green-200 bg-green-50 text-green-900'
-      }`}
+      className={`pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border-l-4 bg-white px-4 py-3 text-sm text-navy-900 shadow-lift ring-1 ring-slate-200 ${isError ? 'border-red-700' : 'border-brand-600'}`}
     >
-      <span aria-hidden="true" className="mt-0.5 font-bold">
+      <span aria-hidden="true" className={`mt-0.5 font-bold ${isError ? 'text-red-700' : 'text-brand-700'}`}>
         {isError ? '!' : '✓'}
       </span>
-      <span className="flex-1">{toast.text}</span>
-      <button type="button" onClick={() => onDismiss(toast.id)} className="-m-1 rounded p-1 opacity-60 hover:opacity-100" aria-label="Dismiss message">
+      <span className="flex-1 font-medium">{toast.text}</span>
+      <button type="button" onClick={() => onDismiss(toast.id)} className="-m-2 flex h-11 w-11 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100" aria-label="Dismiss message">
         ✕
       </button>
     </div>

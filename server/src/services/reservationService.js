@@ -2,6 +2,7 @@
 // Rules that need no database are exported as pure functions so they can be unit tested.
 import Customer from '../models/Customer.js';
 import AddonItem from '../models/AddonItem.js';
+import DeletionLog from '../models/DeletionLog.js';
 import Reservation from '../models/Reservation.js';
 import Slot from '../models/Slot.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
@@ -145,6 +146,43 @@ export async function cancelReservation({ id, reason, nowDate = new Date() }) {
   if (!won) throw conflict('This reservation was just changed by someone else. Reload and try again.');
   await releaseSlots(id);
   return getReservationDetails(id);
+}
+
+// Admin only (see routes/reservations.js). Removes the reservation, its payments and its hours for good, so it leaves
+// every screen and report: Dashboard, Schedule, Reservations, Customers and Reports all read the reservation itself.
+// A line in the deletion log keeps who removed what, and how much money was on it.
+export async function deleteReservation({ id, reason = '', user, nowDate = new Date() }) {
+  const reservation = await Reservation.findById(id).populate('customer', 'fullName').populate('court', 'name');
+  if (!reservation) throw notFound('Reservation not found.');
+  const activePayments = reservation.payments.filter((p) => !p.voidedAt);
+  // Log first: if anything below fails, the trace exists and the delete can simply be retried.
+  await DeletionLog.create({
+    reservationCode: reservation.reservationCode,
+    customerName: reservation.customer?.fullName ?? '',
+    courtName: reservation.court?.name ?? '',
+    date: reservation.date,
+    startHour: reservation.startHour,
+    endHour: reservation.endHour,
+    status: reservation.status,
+    totalAmount: reservation.totalAmount,
+    amountPaid: reservation.amountPaid,
+    paymentCount: activePayments.length,
+    reason,
+    deletedBy: user._id,
+    deletedByName: user.name ?? '',
+    deletedAt: nowDate,
+  });
+  await Slot.deleteMany({ reservation: id });
+  await Reservation.deleteOne({ _id: id });
+  return { deleted: true, reservationCode: reservation.reservationCode };
+}
+
+export async function listDeletions({ page = 1, limit = 20 }) {
+  const [items, total] = await Promise.all([
+    DeletionLog.find({}).sort({ deletedAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+    DeletionLog.countDocuments({}),
+  ]);
+  return { items, total, page, limit };
 }
 
 export async function changeStatus({ id, status, nowDate = new Date() }) {

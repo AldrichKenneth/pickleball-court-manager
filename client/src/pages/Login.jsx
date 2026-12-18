@@ -6,6 +6,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useAuth } from '@/context/AuthContext';
 import { Button, Field, inputClass } from '@/components/ui';
 
+const big = `${inputClass} !min-h-12 !text-base`;
+
 const schema = z.object({
   username: z.string().trim().min(1, 'Enter your username.'),
   password: z.string().min(1, 'Enter your password.'),
@@ -15,6 +17,7 @@ export default function Login() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
   const [serverError, setServerError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const {
     register,
     handleSubmit,
@@ -34,22 +37,49 @@ export default function Login() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <form onSubmit={handleSubmit(onSubmit)} className="w-full max-w-sm space-y-4 rounded-xl bg-white p-8 shadow">
-        <div>
-          <h1 className="text-xl font-bold text-brand-700">Pickleball Manager</h1>
-          <p className="text-sm text-slate-500">Log in to manage courts and bookings.</p>
+    <div className="on-navy flex min-h-dvh items-center justify-center bg-navy-900 p-4 pt-24">
+      <form onSubmit={handleSubmit(onSubmit)} className="w-full max-w-sm space-y-5 rounded-3xl bg-white p-6 pt-0 shadow-lift sm:p-8 sm:pt-0" noValidate>
+        <div className="text-center">
+          <img src="/logo.png" alt="" width="112" height="112" className="mx-auto -mt-14 mb-3 h-28 w-28" />
+          <h1 className="text-2xl font-extrabold">The Pickle Yard</h1>
+          <p className="mt-1 text-sm text-slate-600">Log in to manage courts and bookings.</p>
         </div>
         <Field label="Username" error={errors.username?.message}>
-          <input className={inputClass} autoComplete="username" autoFocus {...register('username')} />
+          <input className={big} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus aria-invalid={Boolean(errors.username)} {...register('username')} />
         </Field>
-        <Field label="Password" error={errors.password?.message}>
-          <input className={inputClass} type="password" autoComplete="current-password" {...register('password')} />
-        </Field>
-        {serverError && <p className="rounded-md bg-red-50 p-2 text-sm text-red-700">{serverError}</p>}
-        <Button type="submit" className="w-full" disabled={isSubmitting}>
+        <div>
+          <label htmlFor="login-password" className="mb-1 block text-sm font-semibold text-navy-900">
+            Password
+          </label>
+          <div className="relative">
+            <input
+              id="login-password"
+              className={`${big} pr-20`}
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              aria-invalid={Boolean(errors.password)}
+              {...register('password')}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute inset-y-0 right-1 my-auto flex h-10 min-w-16 items-center justify-center rounded-lg px-3 text-sm font-semibold text-brand-700 hover:bg-slate-100"
+            >
+              {showPassword ? 'Hide' : 'Show'}
+            </button>
+          </div>
+          {errors.password && <span className="mt-1 block text-xs font-medium text-red-700">{errors.password.message}</span>}
+        </div>
+        {serverError && (
+          <p role="alert" className="rounded-xl bg-[#fde8e6] px-4 py-3 text-sm font-medium text-[#8a1f19]">
+            {serverError}
+          </p>
+        )}
+        <Button type="submit" className="w-full !min-h-12 !text-base" disabled={isSubmitting}>
           {isSubmitting ? 'Logging in…' : 'Log in'}
         </Button>
+        <p className="text-center text-sm text-slate-600">Forgot your password? Ask an admin to reset it.</p>
       </form>
     </div>
   );

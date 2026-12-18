@@ -10,12 +10,14 @@ import { Button, DataTable, EmptyState, ErrorState, Field, Loading, Modal, PageH
 import { errorText, useToast } from '@/components/Toast';
 
 const LIMIT = 10;
+// Same limit as the server. Short notes keep the table readable: they are for a quick reminder, not a story.
+export const NOTES_MAX = 120;
 
 const schema = z.object({
   fullName: z.string().trim().min(1, 'Enter a name.'),
   contactNumber: z.string().trim().min(1, 'Enter a contact number.'),
   email: z.union([z.literal(''), z.email('Enter a valid email.')]),
-  notes: z.string().trim(),
+  notes: z.string().trim().max(NOTES_MAX, `Notes can be up to ${NOTES_MAX} characters.`),
 });
 
 const blank = { fullName: '', contactNumber: '', email: '', notes: '' };
@@ -28,6 +30,7 @@ export function CustomerForm({ customer, onDone }) {
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
@@ -35,6 +38,8 @@ export function CustomerForm({ customer, onDone }) {
       ? { fullName: customer.fullName, contactNumber: customer.contactNumber, email: customer.email ?? '', notes: customer.notes ?? '' }
       : blank,
   });
+
+  const notesLength = (watch('notes') ?? '').length;
 
   const save = useMutation({
     mutationFn: (values) => (customer ? put(`/customers/${customer._id}`, values) : post('/customers', values)),
@@ -49,19 +54,32 @@ export function CustomerForm({ customer, onDone }) {
   return (
     <form onSubmit={handleSubmit((v) => save.mutate(v))} className="space-y-4">
       <Field label="Full name" error={errors.fullName?.message}>
-        <input className={inputClass} autoFocus {...register('fullName')} />
+        <input className={inputClass} autoFocus autoComplete="off" {...register('fullName')} />
       </Field>
-      <Field label="Contact number" error={errors.contactNumber?.message}>
-        <input className={inputClass} inputMode="tel" {...register('contactNumber')} />
+      <Field label="Contact number" error={errors.contactNumber?.message} hint="You can search for this customer by name or number when booking.">
+        <input className={inputClass} inputMode="tel" autoComplete="off" {...register('contactNumber')} />
       </Field>
       <Field label="Email (optional)" error={errors.email?.message}>
-        <input className={inputClass} type="email" {...register('email')} />
+        <input className={inputClass} type="email" autoComplete="off" {...register('email')} />
       </Field>
-      <Field label="Notes (optional)">
-        <input className={inputClass} placeholder='For example "regular" or "prefers Court 2"' {...register('notes')} />
+      <Field label="Notes (optional)" error={errors.notes?.message}>
+        <textarea
+          className={inputClass}
+          rows={2}
+          maxLength={NOTES_MAX}
+          placeholder='For example "regular" or "prefers Court 2"'
+          {...register('notes')}
+        />
+        <span aria-live="polite" className={`num mt-1 block text-right text-xs ${notesLength >= NOTES_MAX ? 'font-semibold text-red-700' : 'text-slate-500'}`}>
+          {notesLength} / {NOTES_MAX}
+        </span>
       </Field>
-      {serverError && <p className="rounded-md bg-red-50 p-2 text-sm text-red-700">{serverError}</p>}
-      <div className="flex justify-end gap-2">
+      {serverError && (
+        <p role="alert" className="rounded-lg bg-[#fde8e6] p-3 text-sm font-medium text-[#8a1f19]">
+          {serverError}
+        </p>
+      )}
+      <div className="flex justify-end gap-2 pt-1">
         <Button type="button" variant="secondary" onClick={() => onDone()}>
           Cancel
         </Button>
@@ -115,10 +133,11 @@ export default function Customers() {
 
   return (
     <div>
-      <PageHeader title="Customers" action={<Button onClick={() => setEditing({})}>Add customer</Button>} />
+      <PageHeader title="Customers" action={<Button size="lg" onClick={() => setEditing({})}>Add customer</Button>} />
 
       <input
-        className={`${inputClass} mb-4 max-w-sm`}
+        type="search"
+        className={`${inputClass} mb-4 md:max-w-md`}
         placeholder="Search by name or contact number"
         value={searchText}
         onChange={(e) => setSearchText(e.target.value)}
@@ -129,7 +148,17 @@ export default function Customers() {
       {error && <ErrorState error={error} />}
 
       {!isLoading && !error && items.length === 0 && (
-        <EmptyState>
+        <EmptyState
+          action={
+            search ? (
+              <Button variant="secondary" onClick={() => setSearchText('')}>
+                Clear search
+              </Button>
+            ) : (
+              <Button onClick={() => setEditing({})}>Add customer</Button>
+            )
+          }
+        >
           {search ? `No customers match "${search}".` : 'No customers yet. Add your first customer.'}
         </EmptyState>
       )}
@@ -144,14 +173,28 @@ export default function Customers() {
               header: 'Name',
               card: 'title',
               cell: (c) => (
-                <Link to={`/customers/${c._id}`} className="inline-block py-2 font-medium hover:underline">
-                  {c.fullName}
-                </Link>
+                <>
+                  <Link to={`/customers/${c._id}`} className="inline-flex min-h-11 items-center font-semibold hover:underline md:min-h-0 md:py-1">
+                    {c.fullName}
+                  </Link>
+                  {c.notes && <span className="block break-words text-sm font-normal text-slate-600 md:hidden">{c.notes}</span>}
+                </>
               ),
             },
-            { key: 'contact', header: 'Contact', cell: (c) => c.contactNumber },
-            { key: 'email', header: 'Email', cell: (c) => <span className="text-slate-600">{c.email || '-'}</span> },
-            { key: 'notes', header: 'Notes', cell: (c) => <span className="block max-w-xs truncate text-slate-600">{c.notes || '-'}</span> },
+            {
+              key: 'contact',
+              header: 'Contact',
+              cell: (c) => (
+                <>
+                  <span className="num">{c.contactNumber}</span>
+                  {c.email && <span className="block break-all text-slate-600 xl:hidden">{c.email}</span>}
+                </>
+              ),
+            },
+            { key: 'email', header: 'Email', card: 'hide', cls: 'hidden xl:table-cell', cell: (c) => <span className="text-slate-600">{c.email || '–'}</span> },
+            // Notes fill the room the other columns leave and wrap to as many lines as they need (120 characters at most).
+            { key: 'notes', header: 'Notes', card: 'hide', cell: (c) => <span className="block min-w-[10rem] whitespace-normal break-words text-slate-600">{c.notes || '–'}</span> },
+            { key: 'bookings', header: 'Bookings', align: 'right', strong: true, cell: (c) => c.bookingCount ?? 0 },
           ]}
           actions={(c) => (
             <>

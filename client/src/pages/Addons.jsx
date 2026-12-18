@@ -42,11 +42,15 @@ function AddonForm({ item, onDone }) {
       <Field label="Name" error={errors.name?.message}>
         <input className={inputClass} autoFocus placeholder="Paddle rental" {...register('name')} />
       </Field>
-      <Field label="Price each (₱)" error={errors.unitPrice?.message}>
+      <Field label="Price each (₱)" error={errors.unitPrice?.message} hint="Changing a price never changes old bookings.">
         <input className={inputClass} inputMode="numeric" {...register('unitPrice')} />
       </Field>
-      {serverError && <p className="rounded-md bg-red-50 p-2 text-sm text-red-700">{serverError}</p>}
-      <div className="flex justify-end gap-2">
+      {serverError && (
+        <p role="alert" className="rounded-lg bg-[#fde8e6] p-3 text-sm font-medium text-[#8a1f19]">
+          {serverError}
+        </p>
+      )}
+      <div className="flex justify-end gap-2 pt-1">
         <Button type="button" variant="secondary" onClick={onDone}>
           Cancel
         </Button>
@@ -85,25 +89,28 @@ export default function Addons() {
   const items = data?.items ?? [];
   return (
     <div>
-      <PageHeader title="Add-ons" action={<Button onClick={() => setEditing({})}>Add add-on</Button>} />
-      <p className="-mt-3 mb-5 max-w-xl text-sm text-slate-500">
-        Optional extras such as paddle or ball rental. If your venue has none, leave this empty and add-ons stay hidden when booking.
-      </p>
+      <PageHeader
+        title="Add-ons"
+        sub="Optional extras such as paddle or ball rental. If your venue has none, leave this empty and add-ons stay hidden when booking."
+        action={<Button size="lg" onClick={() => setEditing({})}>Add add-on</Button>}
+      />
 
       {isLoading && <Loading />}
       {error && <ErrorState error={error} />}
-      {!isLoading && !error && items.length === 0 && <EmptyState>No add-ons yet. Add paddle or ball rental if you offer them.</EmptyState>}
+      {!isLoading && !error && items.length === 0 && (
+        <EmptyState action={<Button onClick={() => setEditing({})}>Add add-on</Button>}>No add-ons yet. Add paddle or ball rental if you offer them.</EmptyState>
+      )}
 
       {items.length > 0 && (
         <div className="max-w-2xl">
           <DataTable
             testId="addons-table"
             rows={items}
-            rowClass={(i) => (i.isActive ? '' : 'text-slate-400')}
+            rowClass={(i) => (i.isActive ? '' : 'bg-slate-50 text-slate-500')}
             columns={[
-              { key: 'name', header: 'Name', card: 'title', cell: (i) => <span className="font-medium">{i.name}</span> },
-              { key: 'price', header: 'Price each', align: 'right', cell: (i) => peso(i.unitPrice) },
+              { key: 'name', header: 'Name', card: 'title', cell: (i) => <span className="font-semibold">{i.name}</span> },
               { key: 'status', header: 'Status', card: 'title', cell: (i) => <Badge tone={i.isActive ? 'green' : 'slate'}>{i.isActive ? 'Offered' : 'Removed'}</Badge> },
+              { key: 'price', header: 'Price each', align: 'right', strong: true, cell: (i) => peso(i.unitPrice) },
             ]}
             actions={(i) => (
               <>

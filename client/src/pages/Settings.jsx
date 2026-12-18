@@ -23,6 +23,25 @@ const schema = z
   .refine((s) => s.openHour < s.closeHour, { path: ['closeHour'], message: 'Closing must be after opening.' })
   .refine((s) => s.peakStartHour < s.peakEndHour, { path: ['peakEndHour'], message: 'Peak end must be after peak start.' });
 
+// "6:00 AM" for each whole hour. 24 is the end of the day, so it reads as midnight.
+const clock = (h) => `${((h + 11) % 12) + 1}:00 ${h % 24 < 12 ? 'AM' : 'PM'}${h === 24 ? ' (midnight)' : ''}`;
+const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+// A drop-down of times. Times that would make the range backwards are greyed out, and the form still checks on save.
+function TimeSelect({ label, error, hint, from, to, notAfter, notBefore, ...rest }) {
+  return (
+    <Field label={label} error={error} hint={hint}>
+      <select className={inputClass} {...rest}>
+        {range(from, to).map((h) => (
+          <option key={h} value={h} disabled={(notBefore !== undefined && h <= notBefore) || (notAfter !== undefined && h >= notAfter)}>
+            {clock(h)}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
+
 export default function Settings() {
   const qc = useQueryClient();
   const toast = useToast();
@@ -63,58 +82,63 @@ export default function Settings() {
   if (isLoading) return <Loading />;
   if (error) return <ErrorState error={error} />;
 
+  const card = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-card sm:p-6';
+  const hint = 'text-sm text-slate-600';
+
   return (
-    <div className="max-w-xl">
+    <div className="max-w-2xl">
       <PageHeader title="Settings" />
+      <p className="-mt-2 mb-4 text-sm text-slate-600 md:-mt-4">Changes apply to new bookings. Bookings already made keep the price they were booked at.</p>
       <form
         onSubmit={handleSubmit((v) => {
-              setServerError('');
+          setServerError('');
           save.mutate(v);
         })}
-        className="space-y-6 rounded-xl border border-slate-200 bg-white p-6"
+        className="space-y-4"
       >
-        <Field label="Venue name" error={errors.venueName?.message}>
-          <input className={inputClass} {...register('venueName')} />
-        </Field>
+        <section className={card}>
+          <Field label="Venue name" error={errors.venueName?.message} hint="Shown at the top of the app and on exports.">
+            <input className={inputClass} {...register('venueName')} />
+          </Field>
+        </section>
 
-        <fieldset className="space-y-3">
-          <legend className="text-sm font-semibold text-slate-800">Operating hours</legend>
-          <p className="text-xs text-slate-500">24-hour clock. For example 6 = 6 AM, 22 = 10 PM. Use 24 for midnight closing.</p>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Opens at (hour)" error={errors.openHour?.message}>
-              <input className={inputClass} inputMode="numeric" {...register('openHour')} />
-            </Field>
-            <Field label="Closes at (hour)" error={errors.closeHour?.message}>
-              <input className={inputClass} inputMode="numeric" {...register('closeHour')} />
-            </Field>
+        <fieldset className={card}>
+          <legend className="float-left mb-1 w-full p-0 text-base font-bold">Operating hours</legend>
+          <p className={`${hint} clear-both mb-4`}>Choose the times from the lists. The last booking starts one hour before closing.</p>
+          <div className="grid grid-cols-2 gap-4">
+            <TimeSelect label="Opens at" error={errors.openHour?.message} from={0} to={23} {...register('openHour')} />
+            <TimeSelect label="Closes at" error={errors.closeHour?.message} from={1} to={24} notBefore={open} {...register('closeHour')} />
           </div>
         </fieldset>
 
-        <fieldset className="space-y-3">
-          <legend className="text-sm font-semibold text-slate-800">Peak hours</legend>
-          <p className="text-xs text-slate-500">Hours inside this range use each court&apos;s peak rate.</p>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Peak starts at (hour)" error={errors.peakStartHour?.message}>
-              <input className={inputClass} inputMode="numeric" {...register('peakStartHour')} />
-            </Field>
-            <Field label="Peak ends at (hour)" error={errors.peakEndHour?.message}>
-              <input className={inputClass} inputMode="numeric" {...register('peakEndHour')} />
-            </Field>
+        <fieldset className={card}>
+          <legend className="float-left mb-1 w-full p-0 text-base font-bold">Peak hours</legend>
+          <p className={`${hint} clear-both mb-4`}>Hours inside this range use each court&apos;s peak rate.</p>
+          <div className="grid grid-cols-2 gap-4">
+            <TimeSelect label="Peak starts at" error={errors.peakStartHour?.message} from={0} to={23} {...register('peakStartHour')} />
+            <TimeSelect label="Peak ends at" error={errors.peakEndHour?.message} from={1} to={24} notBefore={pStart} {...register('peakEndHour')} />
           </div>
         </fieldset>
 
         {valid && (
-          <div className="rounded-md bg-slate-50 p-3 text-sm text-slate-600">
-            Open {hourLabel(open)} to {hourLabel(close)}. The last booking starts at {hourLabel(close - 1)}. Peak rate applies{' '}
-            {hourLabel(pStart)} to {hourLabel(pEnd)}.
-          </div>
+          <p className="rounded-2xl bg-brand-50 px-5 py-4 text-sm text-navy-900" data-testid="settings-summary">
+            Open <b>{hourLabel(open)}</b> to <b>{hourLabel(close)}</b>. The last booking starts at {hourLabel(close - 1)}. Peak rates apply{' '}
+            <b>{hourLabel(pStart)}</b> to <b>{hourLabel(pEnd)}</b>.
+          </p>
         )}
 
-        {serverError && <p className="rounded-md bg-red-50 p-2 text-sm text-red-700">{serverError}</p>}
+        {serverError && (
+          <p role="alert" className="rounded-xl bg-[#fde8e6] px-4 py-3 text-sm font-medium text-[#8a1f19]">
+            {serverError}
+          </p>
+        )}
 
-        <Button type="submit" disabled={save.isPending || !isDirty}>
-          {save.isPending ? 'Saving…' : 'Save settings'}
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="submit" className="w-full sm:w-auto" disabled={save.isPending || !isDirty}>
+            {save.isPending ? 'Saving…' : 'Save settings'}
+          </Button>
+          {isDirty && !save.isPending && <span className="text-sm text-slate-600">You have changes that are not saved yet.</span>}
+        </div>
       </form>
     </div>
   );

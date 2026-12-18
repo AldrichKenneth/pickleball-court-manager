@@ -10,11 +10,13 @@ import { withDerived } from '../services/reservationService.js';
 
 const router = Router(); // mounted behind requireAuth
 
+export const NOTES_MAX = 120; // short on purpose: the notes show in the customers list
+
 const customerBody = z.object({
   fullName: z.string().trim().min(1, 'Enter a name.'),
   contactNumber: z.string().trim().min(1, 'Enter a contact number.'),
   email: z.union([z.literal(''), z.email('Enter a valid email.')]).default(''),
-  notes: z.string().trim().default(''),
+  notes: z.string().trim().max(NOTES_MAX, `Notes can be up to ${NOTES_MAX} characters.`).default(''),
 });
 const listQuery = z.object({
   search: z.string().trim().optional(),
@@ -38,7 +40,13 @@ router.get('/', validate({ query: listQuery }), async (req, res) => {
       .limit(limit),
     Customer.countDocuments(filter),
   ]);
-  res.json({ items, total, page, limit });
+  // How many bookings each customer has (cancelled ones do not count).
+  const counts = await Reservation.aggregate([
+    { $match: { customer: { $in: items.map((c) => c._id) }, status: { $ne: 'cancelled' } } },
+    { $group: { _id: '$customer', n: { $sum: 1 } } },
+  ]);
+  const byId = new Map(counts.map((c) => [String(c._id), c.n]));
+  res.json({ items: items.map((c) => ({ ...c.toObject(), bookingCount: byId.get(String(c._id)) ?? 0 })), total, page, limit });
 });
 
 // The shared record used by the Walk-in button. Must stay above '/:id' so it is not read as an id.
