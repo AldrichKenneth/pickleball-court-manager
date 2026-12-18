@@ -4,15 +4,15 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { get } from '@/api/client';
 import { ChartTable, RevenueChart, UtilizationRows } from '@/components/charts';
 import { PaymentBadge, StatusBadge } from '@/components/reservationBits';
-import { Badge, Button, EmptyState, ErrorState, Loading, PageHeader, hourLabel, peso } from '@/components/ui';
+import { Badge, Button, DataTable, EmptyState, ErrorState, Loading, PageHeader, hourLabel, peso } from '@/components/ui';
 import { addDays, formatDate, formatDay, manilaToday } from '@/lib/dates';
 
 function Stat({ label, value, note, tone = 'default', testId }) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-5" data-testid={testId}>
-      <div className="text-sm text-slate-500">{label}</div>
-      <div className={`mt-1 text-3xl font-semibold ${tone === 'danger' ? 'text-red-600' : 'text-slate-900'}`}>{value}</div>
-      <div className="mt-1 text-sm text-slate-500">{note}</div>
+    <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-3 sm:p-5" data-testid={testId}>
+      <div className="text-xs text-slate-500 sm:text-sm">{label}</div>
+      <div className={`mt-1 truncate text-2xl font-semibold sm:text-3xl ${tone === 'danger' ? 'text-red-600' : 'text-slate-900'}`}>{value}</div>
+      <div className="mt-1 text-xs text-slate-500 sm:text-sm">{note}</div>
     </div>
   );
 }
@@ -75,7 +75,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Stat
           testId="stat-reservations"
           label="Reservations today"
@@ -108,7 +108,7 @@ export default function Dashboard() {
           testId="today-table"
           title="Today's reservations"
           action={
-            <Link to="/reservations" className="text-sm font-medium text-brand-700 hover:underline">
+            <Link to="/reservations" className="inline-block py-2 text-sm font-medium text-brand-700 hover:underline">
               View all reservations →
             </Link>
           }
@@ -123,39 +123,23 @@ export default function Dashboard() {
             </EmptyState>
           )}
           {s && s.reservations.length > 0 && (
-            <div className="-mx-2 overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="text-xs uppercase text-slate-500">
-                  <tr>
-                    <th className="px-2 py-2">Time</th>
-                    <th className="px-2 py-2">Court</th>
-                    <th className="px-2 py-2">Customer</th>
-                    <th className="px-2 py-2 text-right">Hours</th>
-                    <th className="px-2 py-2 text-right">Amount</th>
-                    <th className="px-2 py-2">Payment</th>
-                    <th className="px-2 py-2">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {s.reservations.map((r) => (
-                    <tr key={r._id} className="cursor-pointer hover:bg-slate-50" onClick={() => navigate(`/reservations/${r._id}`)}>
-                      <td className="whitespace-nowrap px-2 py-2.5 font-medium">
-                        {hourLabel(r.startHour)}–{hourLabel(r.endHour)}
-                      </td>
-                      <td className="px-2 py-2.5">{r.court?.name}</td>
-                      <td className="px-2 py-2.5">{r.customer?.fullName}</td>
-                      <td className="px-2 py-2.5 text-right">{r.hours}</td>
-                      <td className="px-2 py-2.5 text-right">{peso(r.totalAmount)}</td>
-                      <td className="px-2 py-2.5">
-                        <PaymentBadge r={r} />
-                      </td>
-                      <td className="px-2 py-2.5">
-                        <StatusBadge status={r.status} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="-mx-2">
+              <DataTable
+                bordered={false}
+                pad="px-2 py-2.5"
+                testId="today-rows"
+                rows={s.reservations}
+                onRowClick={(r) => navigate(`/reservations/${r._id}`)}
+                columns={[
+                  { key: 'time', header: 'Time', nowrap: true, card: 'title', cell: (r) => <span className="font-medium">{hourLabel(r.startHour)}–{hourLabel(r.endHour)}</span> },
+                  { key: 'court', header: 'Court', cell: (r) => r.court?.name },
+                  { key: 'customer', header: 'Customer', cell: (r) => r.customer?.fullName },
+                  { key: 'hours', header: 'Hours', align: 'right', card: 'hide', cell: (r) => r.hours },
+                  { key: 'amount', header: 'Amount', align: 'right', cell: (r) => peso(r.totalAmount) },
+                  { key: 'payment', header: 'Payment', card: 'title', cell: (r) => <PaymentBadge r={r} /> },
+                  { key: 'status', header: 'Status', cell: (r) => <StatusBadge status={r.status} /> },
+                ]}
+              />
             </div>
           )}
           {!s && !summary.error && <Loading />}
@@ -203,7 +187,7 @@ export default function Dashboard() {
           testId="needs-payment"
           title="Needs payment"
           action={
-            <Link to="/reports?tab=unpaid" className="text-sm font-medium text-brand-700 hover:underline">
+            <Link to="/reports?tab=unpaid" className="inline-block py-3 text-sm font-medium text-brand-700 hover:underline">
               View all unpaid →
             </Link>
           }

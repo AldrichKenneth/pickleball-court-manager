@@ -196,16 +196,16 @@ export default function BookingDrawer({ initial, courts, today, onClose, onBooke
         onMouseDown={(e) => e.stopPropagation()}
         role="complementary"
         aria-label="New reservation"
-        className="flex h-full w-full max-w-[440px] flex-col bg-white shadow-2xl"
+        className="flex h-dvh w-full max-w-[440px] flex-col bg-white shadow-2xl"
       >
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2 sm:px-6 sm:py-3">
           <h2 className="text-lg font-semibold">New reservation</h2>
-          <button type="button" onClick={onClose} className="rounded p-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
+          <button type="button" onClick={onClose} className="-mr-2 flex h-11 w-11 items-center justify-center rounded text-slate-500 hover:bg-slate-100" aria-label="Close">
             ✕
           </button>
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+        <div className="flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6">
           <Field label="Customer">
             <CustomerPicker customer={customer} onChange={setCustomer} />
           </Field>
@@ -355,7 +355,7 @@ export default function BookingDrawer({ initial, courts, today, onClose, onBooke
           )}
         </div>
 
-        <div className="flex gap-2 border-t border-slate-200 px-6 py-4">
+        <div className="flex gap-2 border-t border-slate-200 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>

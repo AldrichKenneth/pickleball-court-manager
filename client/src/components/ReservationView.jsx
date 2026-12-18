@@ -188,7 +188,7 @@ export default function ReservationView({ id }) {
     <div>
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
-          <Link to={`/customers/${r.customer?._id}`} className="text-xl font-semibold hover:underline">
+          <Link to={`/customers/${r.customer?._id}`} className="inline-block py-1 text-xl font-semibold hover:underline">
             {r.customer?.fullName}
           </Link>
           <div className="text-sm text-slate-500">{r.customer?.contactNumber}</div>

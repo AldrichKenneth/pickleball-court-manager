@@ -8,11 +8,15 @@ import {
   addPayment,
   cancelReservation,
   changeStatus,
+  exportReservations,
   getReservationDetails,
   listReservations,
   updateReservation,
   voidPayment,
 } from '../services/reservationService.js';
+import { csvFilename, sendCsv, toCsv } from '../lib/csv.js';
+import { reservationColumns } from '../lib/exportRows.js';
+import { manilaNow } from '../lib/dates.js';
 import { planned } from './planned.js';
 import { realDate } from './schedule.js';
 
@@ -67,10 +71,22 @@ const listQuery = z.object({
   ...pageQuery,
 });
 
+// The export takes the same filters as the list, minus paging.
+const { page: _page, limit: _limit, ...exportFilters } = listQuery.shape;
+const exportQuery = z.object(exportFilters);
+
 const paymentParams = z.object({ id: objectId, paymentId: objectId });
 
 router.get('/', validate({ query: listQuery }), async (req, res) => {
   res.json(await listReservations(req.valid.query));
+});
+
+// Admin only. Declared before /:id so "export" is not read as an id.
+router.get('/export', adminOnly, validate({ query: exportQuery }), async (req, res) => {
+  const q = req.valid.query;
+  const items = await exportReservations(q);
+  const range = q.date ?? (q.from || q.to ? `${q.from ?? 'start'}_to_${q.to ?? 'latest'}` : manilaNow().date);
+  sendCsv(res, csvFilename('reservations', range), toCsv(reservationColumns, items));
 });
 
 router.post('/', validate({ body: createBody }), async (req, res) => {

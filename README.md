@@ -10,12 +10,13 @@ MERN stack: MongoDB (local), Express 5, React 19 (Vite), Node.js. Plain JavaScri
 | Login | HttpOnly cookie (also accepts a Bearer token for API clients), admin and staff roles. Anyone can change their own password from the menu. |
 | Booking | Schedule grid (hour by hour, per court), New reservation drawer, Walk-in button. Double-booking is impossible: a unique partial index on slots rejects it. |
 | Reservations | List with filters, details page, payments (add and void), cancel, completed, no-show, reopen, add-ons, notes |
-| Customers and catalog | Customers (soft delete, history page), Courts (rates, maintenance), Add-ons (optional rentals), Settings (open hours, peak hours) |
+| Customers and catalog | Customers (soft delete, history page), Courts (rates, maintenance, drag to reorder), Add-ons (optional rentals), Settings (open hours, peak hours) |
 | Dashboard and Reports | Today at a glance, revenue (money collected), court utilization, unpaid balances and refunds due |
 | Users (admin) | Add staff, change name or role, reset a forgotten password, switch accounts off (logs them out at once) |
-| Phone and tablet | Sidebar becomes a menu button below 1024px wide; tables scroll inside their card; Users become cards on phones |
+| Phone and tablet | Sidebar becomes a menu button below 1280px wide (the menu footer stays visible). The schedule keeps the real time-by-court grid on every screen, with the time column and court names pinned and a row of court chips to jump to any court (built for 10+ courts). Lists become cards on phones, forms open as bottom sheets, touch targets are at least 44px |
+| CSV export (admin) | Reservations (with the current filters) and every report tab have an Export CSV button. Opens correctly in Excel (UTF-8, peso and Filipino names), and cells that start with = + - @ are neutralized so a customer name cannot run as a formula |
 | Feedback | Toast messages for results, plain-English field errors, loading placeholders, "Try again" when a page fails to load |
-| Still placeholders (stretch) | `POST` to `/reservations/:id/reschedule` and `/receipt` return 501. Planned: printable receipt, reschedule, CSV export |
+| Still placeholders (stretch) | `POST` to `/reservations/:id/reschedule` and `/receipt` return 501. Planned: printable receipt, reschedule |
 
 The full plan (schema, API list, screens) is in `Pickleball_Court_Manager_Project_Plan.docx`.
 The API collection for Bruno, Insomnia, Thunder Client or Postman is in `docs/` (see section 5).
@@ -140,7 +141,7 @@ npm run test:db   # booking guard, reservations, reports, users, demo data and t
 `test:db` downloads a MongoDB binary the first time (needs internet once) and runs it in memory, so it never
 touches your real data. These database tests were written but could not be run where this starter was built,
 so run them as soon as you copy the Day 2 files; if one fails, send me the output before building on it.
-`booking.db.test.js`, `reservations.db.test.js` and `lifecycle.db.test.js` passed on your machine; `reports.db.test.js` (Day 4) passed too. The Day 5 database tests (`users.db.test.js`, `demo.db.test.js`, `collection.db.test.js`) have not been run yet.
+`booking.db.test.js`, `reservations.db.test.js` and `lifecycle.db.test.js` passed on your machine; `reports.db.test.js` (Day 4) passed too. The Day 5 database tests (`users.db.test.js`, `demo.db.test.js`, `collection.db.test.js`) passed too (150 tests in 7 files). The newest ones, `courts-order.db.test.js` and `exports.db.test.js`, and the 6 requests added to the collection, have not been run yet.
 
 ### Endpoint testing: the API collection
 
@@ -172,6 +173,15 @@ npm run dev
 ```
 
 Close that terminal (or run `Remove-Item Env:MONGODB_URI`) to go back to your real database.
+
+### Court order and CSV export
+
+- **Court order**: on the Courts page an admin drags a court by its handle (or uses the arrows, which also work by keyboard and on
+  phones). One order for the whole venue: it is used by the schedule columns, the court drop-downs, and the utilization report.
+  New courts go to the end. `PUT /api/courts/order` takes `{ ids: [...] }` with every court once.
+- **CSV export** is admin only (staff get 403 and never see the buttons): `GET /api/reservations/export` (same filters as the list,
+  no paging, up to 10,000 rows) and `GET /api/reports/{revenue,utilization,unpaid,refunds}/export`. Excel tip: phone numbers that start
+  with 0 may lose the zero when a CSV is opened by double-click; use Data > From Text/CSV and set the column to Text to keep it.
 
 ## 6. Optional: shadcn/ui
 

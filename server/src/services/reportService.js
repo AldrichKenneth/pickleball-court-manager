@@ -8,7 +8,7 @@
 //                court in maintenance does not drag the percentage down.
 //   Unpaid       bookings that are not cancelled and still owe money. Cancelled bookings with money still on
 //                record are listed separately as "refunds due".
-import Court from '../models/Court.js';
+import Court, { courtOrder } from '../models/Court.js';
 import Reservation from '../models/Reservation.js';
 import Setting from '../models/Setting.js';
 import Slot from '../models/Slot.js';
@@ -109,7 +109,7 @@ export async function utilizationReport({ from, to }) {
   const days = assertRange({ from, to, groupBy: 'utilization' });
   const [settings, courts, booked] = await Promise.all([
     Setting.getMain(),
-    Court.find().sort({ name: 1 }).lean(),
+    Court.find().sort(courtOrder).lean(),
     Slot.aggregate([{ $match: { date: { $gte: from, $lte: to }, isActive: true } }, { $group: { _id: '$court', hours: { $sum: 1 } } }]),
   ]);
   const bookedByCourt = new Map(booked.map((b) => [String(b._id), b.hours]));

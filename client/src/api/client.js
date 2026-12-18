@@ -37,3 +37,27 @@ export const post = (path, body) => api(path, { method: 'POST', body });
 export const put = (path, body) => api(path, { method: 'PUT', body });
 export const patch = (path, body) => api(path, { method: 'PATCH', body });
 export const del = (path, body) => api(path, { method: 'DELETE', body });
+
+// Downloads a file the API sends (the CSV exports). Goes through fetch, not a plain link, so a refusal
+// (not an admin, too many rows) arrives as a readable message instead of a browser error page.
+export async function download(path, query) {
+  const qs = query
+    ? '?' + new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== '')).toString()
+    : '';
+  const res = await fetch(`/api${path}${qs}`, { credentials: 'include' });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401) onUnauthorized();
+    throw new ApiError(res.status, data.message || 'Download failed.', data.errors || []);
+  }
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] || 'export.csv';
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return name;
+}

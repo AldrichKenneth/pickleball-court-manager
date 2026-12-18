@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import Court from '../models/Court.js';
+import Court, { courtOrder } from '../models/Court.js';
 import Reservation from '../models/Reservation.js';
 import { validate } from '../middleware/validate.js';
 import { adminOnly } from '../middleware/auth.js';
-import { idParams, pesos } from '../lib/schemas.js';
+import { idParams, objectId, pesos } from '../lib/schemas.js';
+import { assertCompleteOrder, nextSortOrder, orderOperations } from '../lib/courtOrder.js';
 import { conflict, notFound } from '../lib/errors.js';
 
 const router = Router(); // mounted behind requireAuth
@@ -18,10 +19,11 @@ const courtBody = z.object({
   notes: z.string().trim().default(''),
 });
 const listQuery = z.object({ status: z.enum(['active', 'maintenance']).optional() });
+const orderBody = z.strictObject({ ids: z.array(objectId).min(1, 'Send the courts in the order you want.').max(500) });
 
 router.get('/', validate({ query: listQuery }), async (req, res) => {
   const filter = req.valid.query.status ? { status: req.valid.query.status } : {};
-  res.json({ items: await Court.find(filter).sort({ name: 1 }) });
+  res.json({ items: await Court.find(filter).sort(courtOrder) });
 });
 
 router.get('/:id', validate({ params: idParams }), async (req, res) => {
@@ -31,7 +33,17 @@ router.get('/:id', validate({ params: idParams }), async (req, res) => {
 });
 
 router.post('/', adminOnly, validate({ body: courtBody }), async (req, res) => {
-  res.status(201).json(await Court.create(req.valid.body));
+  const existing = await Court.find().select('sortOrder').lean();
+  res.status(201).json(await Court.create({ ...req.valid.body, sortOrder: nextSortOrder(existing) }));
+});
+
+// The admin drags courts into a new order. Declared before /:id so "order" is never read as an id.
+router.put('/order', adminOnly, validate({ body: orderBody }), async (req, res) => {
+  const { ids } = req.valid.body;
+  const existing = await Court.find().select('_id').lean();
+  assertCompleteOrder(existing.map((c) => c._id), ids);
+  await Court.bulkWrite(orderOperations(ids));
+  res.json({ items: await Court.find().sort(courtOrder) });
 });
 
 router.put('/:id', adminOnly, validate({ params: idParams, body: courtBody }), async (req, res) => {

@@ -6,7 +6,7 @@ export default function ReservationDetails() {
   const { id } = useParams();
   return (
     <div className="max-w-xl">
-      <Link to="/reservations" className="mb-2 inline-block text-sm text-slate-500 hover:underline">
+      <Link to="/reservations" className="mb-1 inline-block py-3 text-sm text-slate-500 hover:underline">
         ← All reservations
       </Link>
       <PageHeader title="Reservation details" />

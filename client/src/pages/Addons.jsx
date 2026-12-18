@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { get, post, put, del } from '@/api/client';
-import { Badge, Button, EmptyState, ErrorState, Field, Loading, Modal, PageHeader, inputClass, peso } from '@/components/ui';
+import { Badge, Button, DataTable, EmptyState, ErrorState, Field, Loading, Modal, PageHeader, inputClass, peso } from '@/components/ui';
 import { errorText, useToast } from '@/components/Toast';
 
 const schema = z.object({
@@ -95,42 +95,33 @@ export default function Addons() {
       {!isLoading && !error && items.length === 0 && <EmptyState>No add-ons yet. Add paddle or ball rental if you offer them.</EmptyState>}
 
       {items.length > 0 && (
-        <div className="max-w-2xl overflow-hidden rounded-lg border border-slate-200 bg-white">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Name</th>
-                <th className="px-4 py-3 text-right">Price each</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {items.map((i) => (
-                <tr key={i._id} className={i.isActive ? '' : 'text-slate-400'}>
-                  <td className="px-4 py-3 font-medium">{i.name}</td>
-                  <td className="px-4 py-3 text-right">{peso(i.unitPrice)}</td>
-                  <td className="px-4 py-3">
-                    <Badge tone={i.isActive ? 'green' : 'slate'}>{i.isActive ? 'Offered' : 'Removed'}</Badge>
-                  </td>
-                  <td className="space-x-2 whitespace-nowrap px-4 py-3 text-right">
-                    <Button variant="ghost" onClick={() => setEditing(i)}>
-                      Edit
-                    </Button>
-                    {i.isActive ? (
-                      <Button variant="ghost" onClick={() => window.confirm(`Stop offering ${i.name}? Old bookings keep it.`) && remove.mutate(i._id)}>
-                        Remove
-                      </Button>
-                    ) : (
-                      <Button variant="ghost" onClick={() => restore.mutate(i)}>
-                        Restore
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="max-w-2xl">
+          <DataTable
+            testId="addons-table"
+            rows={items}
+            rowClass={(i) => (i.isActive ? '' : 'text-slate-400')}
+            columns={[
+              { key: 'name', header: 'Name', card: 'title', cell: (i) => <span className="font-medium">{i.name}</span> },
+              { key: 'price', header: 'Price each', align: 'right', cell: (i) => peso(i.unitPrice) },
+              { key: 'status', header: 'Status', card: 'title', cell: (i) => <Badge tone={i.isActive ? 'green' : 'slate'}>{i.isActive ? 'Offered' : 'Removed'}</Badge> },
+            ]}
+            actions={(i) => (
+              <>
+                <Button variant="ghost" onClick={() => setEditing(i)}>
+                  Edit
+                </Button>
+                {i.isActive ? (
+                  <Button variant="ghost" onClick={() => window.confirm(`Stop offering ${i.name}? Old bookings keep it.`) && remove.mutate(i._id)}>
+                    Remove
+                  </Button>
+                ) : (
+                  <Button variant="ghost" onClick={() => restore.mutate(i)}>
+                    Restore
+                  </Button>
+                )}
+              </>
+            )}
+          />
         </div>
       )}
 

@@ -179,7 +179,8 @@ export async function updateReservation({ id, input }) {
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Filters: date (exact), from/to (inclusive range), court, customer, status, paymentStatus, search (code or name).
-export async function listReservations(q) {
+// The filter shared by the list screen and the CSV export, so both always show the same set of reservations.
+async function reservationFilter(q) {
   const filter = {};
   if (q.date) filter.date = q.date;
   else if (q.from || q.to) filter.date = { ...(q.from && { $gte: q.from }), ...(q.to && { $lte: q.to }) };
@@ -192,6 +193,11 @@ export async function listReservations(q) {
     const ids = await Customer.find({ fullName: rx }).distinct('_id');
     filter.$or = [{ reservationCode: rx }, { customer: { $in: ids } }];
   }
+  return filter;
+}
+
+export async function listReservations(q) {
+  const filter = await reservationFilter(q);
   const dir = q.order === 'asc' ? 1 : -1;
   const [items, total] = await Promise.all([
     Reservation.find(filter)
@@ -204,4 +210,23 @@ export async function listReservations(q) {
     Reservation.countDocuments(filter),
   ]);
   return { items: items.map(withDerived), total, page: q.page, limit: q.limit };
+}
+
+export const MAX_EXPORT_ROWS = 10000;
+
+// Every reservation matching the list filters (no paging), for the CSV export. Refuses huge exports instead of
+// quietly cutting them off, so a file never looks complete when it is not.
+export async function exportReservations(q) {
+  const filter = await reservationFilter(q);
+  const dir = q.order === 'asc' ? 1 : -1;
+  const items = await Reservation.find(filter)
+    .sort({ date: dir, startHour: dir })
+    .limit(MAX_EXPORT_ROWS + 1)
+    .populate('customer', 'fullName contactNumber')
+    .populate('court', 'name')
+    .lean();
+  if (items.length > MAX_EXPORT_ROWS) {
+    throw badRequest(`More than ${MAX_EXPORT_ROWS.toLocaleString('en-PH')} reservations match. Narrow the dates or filters and try again.`);
+  }
+  return items.map((r) => withDerived(r));
 }

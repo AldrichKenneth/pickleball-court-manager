@@ -4,7 +4,8 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { get } from '@/api/client';
 import { PaymentBadge, StatusBadge } from '@/components/reservationBits';
-import { Button, EmptyState, ErrorState, Loading, PageHeader, Pagination, hourLabel, inputClass, peso } from '@/components/ui';
+import ExportButton from '@/components/ExportButton';
+import { Button, DataTable, EmptyState, ErrorState, Loading, PageHeader, Pagination, hourLabel, inputClass, peso } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
 
 const LIMIT = 15;
@@ -42,12 +43,21 @@ export default function Reservations() {
 
   return (
     <div>
-      <PageHeader title="Reservations" />
+      <PageHeader
+        title="Reservations"
+        action={
+          <ExportButton
+            path="/reservations/export"
+            label={filtered ? 'Export filtered CSV' : 'Export CSV'}
+            query={{ search, from: filters.from, to: filters.to, court: filters.court, status: filters.status, paymentStatus: filters.paymentStatus }}
+          />
+        }
+      />
 
-      <div className="mb-4 flex flex-wrap items-end gap-3">
-        <label className="block">
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end">
+        <label className="col-span-2 block sm:col-auto">
           <span className="mb-1 block text-xs font-medium text-slate-500">Search</span>
-          <input className={`${inputClass} w-56`} placeholder="Name or code" aria-label="Search reservations" value={filters.search} onChange={set('search')} />
+          <input className={`${inputClass} sm:w-56`} placeholder="Name or code" aria-label="Search reservations" value={filters.search} onChange={set('search')} />
         </label>
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-slate-500">From</span>
@@ -90,6 +100,7 @@ export default function Reservations() {
         {filtered && (
           <Button
             variant="ghost"
+            className="self-end"
             onClick={() => {
               setFilters(blank);
               setSearch('');
@@ -108,42 +119,21 @@ export default function Reservations() {
       )}
 
       {items.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Code</th>
-                <th className="px-4 py-3">Customer</th>
-                <th className="px-4 py-3">Date</th>
-                <th className="px-4 py-3">Time</th>
-                <th className="px-4 py-3">Court</th>
-                <th className="px-4 py-3 text-right">Total</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Payment</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {items.map((r) => (
-                <tr key={r._id} className="cursor-pointer hover:bg-slate-50" onClick={() => navigate(`/reservations/${r._id}`)}>
-                  <td className="whitespace-nowrap px-4 py-3 font-medium">{r.reservationCode}</td>
-                  <td className="px-4 py-3">{r.customer?.fullName}</td>
-                  <td className="whitespace-nowrap px-4 py-3">{formatDate(r.date)}</td>
-                  <td className="whitespace-nowrap px-4 py-3">
-                    {hourLabel(r.startHour)}–{hourLabel(r.endHour)}
-                  </td>
-                  <td className="px-4 py-3">{r.court?.name}</td>
-                  <td className="px-4 py-3 text-right">{peso(r.totalAmount)}</td>
-                  <td className="px-4 py-3">
-                    <StatusBadge status={r.status} />
-                  </td>
-                  <td className="px-4 py-3">
-                    <PaymentBadge r={r} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          testId="reservations-table"
+          rows={items}
+          onRowClick={(r) => navigate(`/reservations/${r._id}`)}
+          columns={[
+            { key: 'code', header: 'Code', nowrap: true, cell: (r) => <span className="font-medium">{r.reservationCode}</span> },
+            { key: 'customer', header: 'Customer', card: 'title', cell: (r) => r.customer?.fullName },
+            { key: 'date', header: 'Date', nowrap: true, cell: (r) => formatDate(r.date) },
+            { key: 'time', header: 'Time', nowrap: true, cell: (r) => `${hourLabel(r.startHour)}–${hourLabel(r.endHour)}` },
+            { key: 'court', header: 'Court', cell: (r) => r.court?.name },
+            { key: 'total', header: 'Total', align: 'right', cell: (r) => peso(r.totalAmount) },
+            { key: 'status', header: 'Status', cell: (r) => <StatusBadge status={r.status} /> },
+            { key: 'payment', header: 'Payment', card: 'title', cell: (r) => <PaymentBadge r={r} /> },
+          ]}
+        />
       )}
       <Pagination page={page} limit={LIMIT} total={data?.total ?? 0} onChange={setPage} />
     </div>

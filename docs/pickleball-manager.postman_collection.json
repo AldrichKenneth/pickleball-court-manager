@@ -440,6 +440,38 @@
             },
             "description": "Refused with 409 when the court has reservations."
           }
+        },
+        {
+          "name": "Reorder courts (admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/courts/order",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "courts",
+                "order"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": [\n    \"{{courtId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Send every court id once, in the order you want. 409 if the list is out of date. Staff get 403."
+          }
         }
       ]
     },
@@ -1084,6 +1116,38 @@
               ]
             }
           }
+        },
+        {
+          "name": "Export reservations as CSV (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/export?status=reserved&from=2026-12-01&to=2026-12-31",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "reserved"
+                },
+                {
+                  "key": "from",
+                  "value": "2026-12-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-31"
+                }
+              ]
+            },
+            "description": "Same filters as the list, without paging. Admin only; staff get 403."
+          }
         }
       ]
     },
@@ -1193,6 +1257,114 @@
                 {
                   "key": "limit",
                   "value": "100"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Export revenue as CSV (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/revenue/export?from=2026-12-01&to=2026-12-16&groupBy=day",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "revenue",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-16"
+                },
+                {
+                  "key": "groupBy",
+                  "value": "day"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Export utilization as CSV (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/utilization/export?from=2026-12-01&to=2026-12-16",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "utilization",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-16"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Export unpaid as CSV (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/unpaid/export?date=2026-12-16",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "unpaid",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "2026-12-16"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Export refunds due as CSV (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/refunds/export?date=2026-12-16",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "refunds",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "2026-12-16"
                 }
               ]
             }

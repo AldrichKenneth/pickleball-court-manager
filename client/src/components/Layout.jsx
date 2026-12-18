@@ -87,13 +87,13 @@ export default function Layout() {
   }, [menuOpen]);
 
   return (
-    <div className="min-h-screen lg:flex">
+    <div className="min-h-dvh xl:flex">
       {/* Top bar, shown below the lg breakpoint */}
-      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4 xl:hidden">
         <button
           type="button"
           onClick={() => setMenuOpen(true)}
-          className="-ml-1 rounded-md p-2 text-slate-700 hover:bg-slate-100"
+          className="-ml-2 flex h-11 w-11 items-center justify-center rounded-md text-slate-700 hover:bg-slate-100"
           aria-label="Open menu"
           aria-expanded={menuOpen}
           aria-controls="sidebar"
@@ -106,18 +106,18 @@ export default function Layout() {
         {current && <span className="ml-auto truncate text-sm text-slate-500">{current.label}</span>}
       </header>
 
-      {menuOpen && <div className="fixed inset-0 z-40 bg-slate-900/40 lg:hidden" onClick={() => setMenuOpen(false)} data-testid="menu-backdrop" />}
+      {menuOpen && <div className="fixed inset-0 z-40 bg-slate-900/40 xl:hidden" onClick={() => setMenuOpen(false)} data-testid="menu-backdrop" />}
 
       <aside
         id="sidebar"
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white transition-transform duration-200 lg:static lg:z-auto lg:w-56 lg:translate-x-0 ${
-          menuOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full'
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white transition-[transform,visibility] duration-200 xl:sticky xl:top-0 xl:z-auto xl:h-dvh xl:w-56 xl:translate-x-0 xl:self-start ${
+          menuOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full max-xl:invisible'
         }`}
         aria-label="Main menu"
       >
         <div className="flex items-center justify-between px-5 py-5">
           <span className="text-lg font-bold text-brand-700">Pickleball Manager</span>
-          <button type="button" onClick={() => setMenuOpen(false)} className="rounded p-1 text-slate-500 hover:bg-slate-100 lg:hidden" aria-label="Close menu">
+          <button type="button" onClick={() => setMenuOpen(false)} className="flex h-11 w-11 items-center justify-center rounded text-slate-500 hover:bg-slate-100 xl:hidden" aria-label="Close menu">
             ✕
           </button>
         </div>
@@ -127,7 +127,7 @@ export default function Layout() {
               key={l.to}
               to={l.to}
               end={l.end}
-              className={({ isActive }) => `block rounded-md px-3 py-2.5 text-sm font-medium lg:py-2 ${isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-100'}`}
+              className={({ isActive }) => `block rounded-md px-3 py-2.5 text-sm font-medium xl:py-2 ${isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-100'}`}
             >
               {l.label}
             </NavLink>
@@ -136,18 +136,18 @@ export default function Layout() {
         <div className="border-t border-slate-200 p-4 text-sm">
           <div className="font-medium">{user.name}</div>
           <div className="mb-2 text-xs capitalize text-slate-500">{user.role}</div>
-          <div className="flex gap-4">
-            <button onClick={() => setChangingPassword(true)} className="text-xs font-medium text-slate-600 underline hover:text-slate-900">
+          <div className="flex gap-2">
+            <button onClick={() => setChangingPassword(true)} className="-ml-2 rounded px-2 py-2.5 text-xs font-medium text-slate-600 underline hover:text-slate-900">
               Change password
             </button>
-            <button onClick={logout} className="text-xs font-medium text-slate-600 underline hover:text-slate-900">
+            <button onClick={logout} className="rounded px-2 py-2.5 text-xs font-medium text-slate-600 underline hover:text-slate-900">
               Log out
             </button>
           </div>
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
+      <main className="min-w-0 flex-1 p-4 sm:p-6 xl:p-8">
         <Outlet />
       </main>
       {changingPassword && <ChangePasswordModal onClose={() => setChangingPassword(false)} />}

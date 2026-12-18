@@ -4,7 +4,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { get } from '@/api/client';
 import { ChartTable, RevenueChart, UtilizationRows } from '@/components/charts';
-import { Badge, EmptyState, ErrorState, Loading, PageHeader, hourLabel, inputClass, peso } from '@/components/ui';
+import ExportButton from '@/components/ExportButton';
+import { Badge, DataTable, EmptyState, ErrorState, Loading, PageHeader, hourLabel, inputClass, peso } from '@/components/ui';
 import { addDays, firstOfMonth, formatDate, formatDay, formatMonth, formatShort, manilaToday } from '@/lib/dates';
 
 const TABS = [
@@ -48,7 +49,7 @@ function Filters({ range, setRange, showGroup }) {
             type="button"
             onClick={() => setRange((r) => ({ ...r, from: p.from, to: p.to, groupBy: p.groupBy }))}
             aria-pressed={active === p.key}
-            className={`rounded-full border px-3 py-1.5 text-sm transition ${
+            className={`rounded-full border px-3 py-1.5 text-sm transition pointer-coarse:min-h-11 ${
               active === p.key ? 'border-brand-600 bg-brand-50 font-medium text-brand-700' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
             }`}
           >
@@ -159,41 +160,36 @@ function UtilizationTab({ range }) {
 function BookingTable({ items, today, showBalance = true, amountLabel = 'Balance', amountOf }) {
   const navigate = useNavigate();
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-      <table className="w-full text-left text-sm">
-        <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-          <tr>
-            <th className="px-4 py-3">Customer</th>
-            <th className="px-4 py-3">Date</th>
-            <th className="px-4 py-3">Time</th>
-            <th className="px-4 py-3">Court</th>
-            <th className="px-4 py-3 text-right">Total</th>
-            <th className="px-4 py-3 text-right">Paid</th>
-            <th className="px-4 py-3 text-right">{amountLabel}</th>
-            <th className="px-4 py-3" />
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {items.map((r) => (
-            <tr key={r._id} className="cursor-pointer hover:bg-slate-50" onClick={() => navigate(`/reservations/${r._id}`)}>
-              <td className="px-4 py-3">
-                <span className="font-medium">{r.customer?.fullName}</span>
-                {r.customer?.contactNumber && <span className="block text-xs text-slate-500">{r.customer.contactNumber}</span>}
-              </td>
-              <td className="whitespace-nowrap px-4 py-3">{r.date === today ? 'Today' : formatDate(r.date)}</td>
-              <td className="whitespace-nowrap px-4 py-3">
-                {hourLabel(r.startHour)}–{hourLabel(r.endHour)}
-              </td>
-              <td className="px-4 py-3">{r.court?.name}</td>
-              <td className="px-4 py-3 text-right">{peso(r.totalAmount)}</td>
-              <td className="px-4 py-3 text-right">{peso(r.amountPaid)}</td>
-              <td className={`px-4 py-3 text-right font-semibold ${showBalance ? 'text-red-600' : 'text-amber-700'}`}>{peso(amountOf(r))}</td>
-              <td className="px-4 py-3 text-right">{r.overdue && <Badge tone="red">Overdue</Badge>}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      rows={items}
+      onRowClick={(r) => navigate(`/reservations/${r._id}`)}
+      columns={[
+        {
+          key: 'customer',
+          header: 'Customer',
+          card: 'title',
+          cell: (r) => (
+            <>
+              <span className="font-medium">{r.customer?.fullName}</span>
+              {r.customer?.contactNumber && <span className="block text-xs text-slate-500">{r.customer.contactNumber}</span>}
+            </>
+          ),
+        },
+        { key: 'date', header: 'Date', nowrap: true, cell: (r) => (r.date === today ? 'Today' : formatDate(r.date)) },
+        { key: 'time', header: 'Time', nowrap: true, cell: (r) => `${hourLabel(r.startHour)}–${hourLabel(r.endHour)}` },
+        { key: 'court', header: 'Court', cell: (r) => r.court?.name },
+        { key: 'total', header: 'Total', align: 'right', cell: (r) => peso(r.totalAmount) },
+        { key: 'paid', header: 'Paid', align: 'right', cell: (r) => peso(r.amountPaid) },
+        {
+          key: 'amount',
+          header: amountLabel,
+          align: 'right',
+          card: 'title',
+          cell: (r) => <span className={`font-semibold ${showBalance ? 'text-red-600' : 'text-amber-700'}`}>{peso(amountOf(r))}</span>,
+        },
+        { key: 'overdue', header: '', align: 'right', card: 'title', cell: (r) => r.overdue && <Badge tone="red">Overdue</Badge> },
+      ]}
+    />
   );
 }
 
@@ -250,6 +246,13 @@ function RefundsTab() {
   );
 }
 
+// What the Export button downloads for each tab: the same numbers the tab shows.
+function exportFor(tab, range, today) {
+  if (tab === 'revenue') return { path: '/reports/revenue/export', query: { from: range.from, to: range.to, groupBy: range.groupBy } };
+  if (tab === 'utilization') return { path: '/reports/utilization/export', query: { from: range.from, to: range.to } };
+  return { path: tab === 'refunds' ? '/reports/refunds/export' : '/reports/unpaid/export', query: { date: today } };
+}
+
 export default function Reports() {
   const [params, setParams] = useSearchParams();
   const tab = TABS.some((t) => t.key === params.get('tab')) ? params.get('tab') : 'revenue';
@@ -260,8 +263,8 @@ export default function Reports() {
 
   return (
     <div>
-      <PageHeader title="Reports" />
-      <div role="tablist" aria-label="Reports" className="mb-5 flex gap-1 border-b border-slate-200">
+      <PageHeader title="Reports" action={<ExportButton key={tab} {...exportFor(tab, range, today)} />} />
+      <div role="tablist" aria-label="Reports" className="mb-5 flex gap-1 overflow-x-auto border-b border-slate-200">
         {TABS.map((t) => (
           <button
             key={t.key}
@@ -269,7 +272,7 @@ export default function Reports() {
             type="button"
             aria-selected={tab === t.key}
             onClick={() => setParams(t.key === 'revenue' ? {} : { tab: t.key }, { replace: true })}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${
+            className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-4 py-3 text-sm font-medium ${
               tab === t.key ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -289,7 +292,7 @@ export default function Reports() {
       {tab === 'unpaid' && <UnpaidTab />}
       {tab === 'refunds' && <RefundsTab />}
       <p className="mt-6 text-xs text-slate-400">
-        Revenue is money actually collected. <Link to="/reservations" className="underline">See all reservations</Link>
+        Revenue is money actually collected. <Link to="/reservations" className="inline-block py-3 underline">See all reservations</Link>
       </p>
     </div>
   );

@@ -1,4 +1,4 @@
-import Court from '../models/Court.js';
+import Court, { courtOrder } from '../models/Court.js';
 import Reservation from '../models/Reservation.js';
 import Setting from '../models/Setting.js';
 import Slot from '../models/Slot.js';
@@ -90,7 +90,7 @@ export function pickWalkInCourt(day) {
 export async function loadDay(date, nowDate = new Date()) {
   const [settings, courts, slots] = await Promise.all([
     Setting.getMain(),
-    Court.find().sort({ name: 1 }).lean(),
+    Court.find().sort(courtOrder).lean(),
     Slot.find({ date, isActive: true }).lean(),
   ]);
   const reservationIds = [...new Set(slots.map((s) => String(s.reservation)))];

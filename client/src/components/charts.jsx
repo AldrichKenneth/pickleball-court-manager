@@ -85,7 +85,7 @@ export function ChartTable({ columns, rows, caption }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="mt-3">
-      <button type="button" className="text-xs font-medium text-brand-700 hover:underline" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+      <button type="button" className="py-3 text-xs font-medium text-brand-700 hover:underline" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
         {open ? 'Hide table' : 'Show as table'}
       </button>
       {open && (

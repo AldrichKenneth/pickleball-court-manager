@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 // Tiny shared building blocks styled with Tailwind. You can swap these for shadcn/ui components later
 // (run `npx shadcn@latest init` in this folder) without touching the pages much.
 import { useEffect } from 'react';
@@ -14,7 +15,7 @@ const buttonStyles = {
 export function Button({ variant = 'primary', className = '', ...props }) {
   return (
     <button
-      className={`inline-flex items-center justify-center rounded-md px-3.5 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${buttonStyles[variant]} ${className}`}
+      className={`inline-flex items-center justify-center rounded-md px-3.5 py-2 text-sm font-medium transition pointer-coarse:min-h-11 disabled:cursor-not-allowed disabled:opacity-50 ${buttonStyles[variant]} ${className}`}
       {...props}
     />
   );
@@ -31,7 +32,7 @@ export function Field({ label, error, children }) {
 }
 
 export const inputClass =
-  'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100';
+  'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm outline-none pointer-coarse:min-h-11 pointer-coarse:text-base focus:border-brand-500 focus:ring-2 focus:ring-brand-100';
 
 export function Badge({ tone = 'slate', children }) {
   const tones = {
@@ -51,9 +52,10 @@ export function Modal({ title, onClose, children }) {
   }, [onClose]);
   // Rendered into <body> so it can be opened from inside another form or label without nesting them.
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 sm:items-center sm:p-4" onMouseDown={onClose}>
+      {/* A sheet that rises from the bottom on phones (easier to reach, never taller than the screen); a centred card from tablets up. */}
       <div
-        className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
+        className="max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-xl sm:p-6"
         role="dialog"
         aria-modal="true"
         onMouseDown={(e) => e.stopPropagation()}
@@ -144,5 +146,110 @@ export function Pagination({ page, limit, total, onChange }) {
         </Button>
       </div>
     </div>
+  );
+}
+
+// True while the screen matches a media query, and updates when it changes (phone turned sideways, window resized).
+export function useMediaQuery(query) {
+  return useSyncExternalStore(
+    (notify) => {
+      const m = window.matchMedia(query);
+      m.addEventListener('change', notify);
+      return () => m.removeEventListener('change', notify);
+    },
+    () => window.matchMedia(query).matches,
+    () => false,
+  );
+}
+
+// A list that is a table on tablets and up, and a stack of cards on phones (a table of 6+ columns cannot be read
+// on 360px without sliding sideways, and the actions end up off-screen).
+//   columns: [{ key, header, cell: (row) => node, align?: 'right', nowrap?, card?: 'title' | 'meta' | 'hide' }]
+//            card 'title': shown in the top line of the card (the first at the left, others at the right);
+//            card 'meta' (default): a small "label / value" pair; 'hide': table only.
+//   onRowClick(row): the whole row opens something.   actions(row): buttons for each row.
+export function DataTable({ columns, rows, rowKey = (r) => r._id, onRowClick, actions, rowClass, bordered = true, pad = 'px-4 py-3', testId }) {
+  const wide = useMediaQuery('(min-width: 768px)');
+  const frame = bordered ? 'overflow-hidden rounded-lg border border-slate-200 bg-white' : '';
+  const hasActions = Boolean(actions);
+
+  if (wide) {
+    return (
+      <div className={`${frame} overflow-x-auto`} data-testid={testId}>
+        <table className="w-full text-left text-sm">
+          <thead className={`${bordered ? 'bg-slate-50' : ''} text-xs uppercase text-slate-500`}>
+            <tr>
+              {columns.map((c) => (
+                <th key={c.key} className={`${pad} ${c.align === 'right' ? 'text-right' : ''}`}>
+                  {c.header}
+                </th>
+              ))}
+              {hasActions && <th className={pad} />}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {rows.map((r) => (
+              <tr
+                key={rowKey(r)}
+                className={`${onRowClick ? 'cursor-pointer hover:bg-slate-50' : ''} ${rowClass?.(r) ?? ''}`}
+                onClick={onRowClick ? () => onRowClick(r) : undefined}
+              >
+                {columns.map((c) => (
+                  <td key={c.key} className={`${pad} ${c.align === 'right' ? 'text-right' : ''} ${c.nowrap ? 'whitespace-nowrap' : ''}`}>
+                    {c.cell(r)}
+                  </td>
+                ))}
+                {hasActions && <td className={`${pad} space-x-2 whitespace-nowrap text-right`}>{actions(r)}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
+  const titles = columns.filter((c) => c.card === 'title');
+  const metas = columns.filter((c) => !c.card || c.card === 'meta');
+  return (
+    <ul className={`${frame} divide-y divide-slate-100`} data-testid={testId}>
+      {rows.map((r) => {
+        const body = (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              {titles.map((c, i) => {
+                const node = c.cell(r);
+                return node ? (
+                  <div key={c.key} className={`min-w-0 ${i === 0 ? 'text-base font-medium' : ''}`}>
+                    {node}
+                  </div>
+                ) : null;
+              })}
+            </div>
+            {metas.length > 0 && (
+              <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                {metas.map((c) => (
+                  <div key={c.key} className="min-w-0">
+                    <dt className="text-[11px] uppercase tracking-wide text-slate-400">{c.header}</dt>
+                    <dd className="break-words">{c.cell(r)}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </>
+        );
+        return (
+          <li key={rowKey(r)} className={`${rowClass?.(r) ?? ''}`}>
+            {onRowClick ? (
+              <button type="button" onClick={() => onRowClick(r)} className="block w-full px-4 py-3 text-left active:bg-slate-50">
+                {body}
+              </button>
+            ) : (
+              <div className="px-4 py-3">{body}</div>
+            )}
+            {hasActions && <div className="flex flex-wrap justify-end gap-1 px-2 pb-2">{actions(r)}</div>}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

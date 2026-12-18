@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link } from 'react-router';
 import { get, post, put, del } from '@/api/client';
-import { Button, EmptyState, ErrorState, Field, Loading, Modal, PageHeader, Pagination, inputClass } from '@/components/ui';
+import { Button, DataTable, EmptyState, ErrorState, Field, Loading, Modal, PageHeader, Pagination, inputClass } from '@/components/ui';
 import { errorText, useToast } from '@/components/Toast';
 
 const LIMIT = 10;
@@ -135,46 +135,35 @@ export default function Customers() {
       )}
 
       {items.length > 0 && (
-        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Name</th>
-                <th className="px-4 py-3">Contact</th>
-                <th className="px-4 py-3">Email</th>
-                <th className="px-4 py-3">Notes</th>
-                <th className="px-4 py-3" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {items.map((c) => (
-                <tr key={c._id}>
-                  <td className="px-4 py-3 font-medium">
-                    <Link to={`/customers/${c._id}`} className="hover:underline">
-                      {c.fullName}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3">{c.contactNumber}</td>
-                  <td className="px-4 py-3 text-slate-600">{c.email || '-'}</td>
-                  <td className="max-w-xs truncate px-4 py-3 text-slate-600">{c.notes || '-'}</td>
-                  <td className="space-x-2 whitespace-nowrap px-4 py-3 text-right">
-                    <Button variant="ghost" onClick={() => setEditing(c)}>
-                      Edit
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      onClick={() =>
-                        window.confirm(`Remove ${c.fullName}? Their booking history is kept.`) && remove.mutate(c._id)
-                      }
-                    >
-                      Remove
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          testId="customers-table"
+          rows={items}
+          columns={[
+            {
+              key: 'name',
+              header: 'Name',
+              card: 'title',
+              cell: (c) => (
+                <Link to={`/customers/${c._id}`} className="inline-block py-2 font-medium hover:underline">
+                  {c.fullName}
+                </Link>
+              ),
+            },
+            { key: 'contact', header: 'Contact', cell: (c) => c.contactNumber },
+            { key: 'email', header: 'Email', cell: (c) => <span className="text-slate-600">{c.email || '-'}</span> },
+            { key: 'notes', header: 'Notes', cell: (c) => <span className="block max-w-xs truncate text-slate-600">{c.notes || '-'}</span> },
+          ]}
+          actions={(c) => (
+            <>
+              <Button variant="ghost" onClick={() => setEditing(c)}>
+                Edit
+              </Button>
+              <Button variant="ghost" onClick={() => window.confirm(`Remove ${c.fullName}? Their booking history is kept.`) && remove.mutate(c._id)}>
+                Remove
+              </Button>
+            </>
+          )}
+        />
       )}
 
       <Pagination page={page} limit={LIMIT} total={total} onChange={setPage} />
