@@ -232,3 +232,33 @@ h3 {
     background-size: 1rem;
   }
 }
+
+/* Printing the acknowledgement receipt: one A4 sheet, no screen toolbar, no shadow, true colours. */
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  .receipt-toolbar {
+    display: none !important;
+  }
+  .receipt-page {
+    margin: 0 !important;
+    box-shadow: none !important;
+    min-height: 296.5mm !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .receipt-page tr {
+    break-inside: avoid;
+  }
+}
+@media print {
+  .receipt-page {
+    zoom: 1 !important;
+  }
+}

@@ -12,9 +12,11 @@ import DateBar from '@/components/schedule/DateBar';
 import { NewReservationButton, WalkInButton } from '@/components/QuickActions';
 import Grid from '@/components/schedule/Grid';
 import Legend from '@/components/schedule/Legend';
+import ShareAvailability from '@/components/schedule/ShareAvailability';
 import { useNow, manilaClock } from '@/components/shell/hooks';
 import { errorText, useToast } from '@/components/Toast';
-import { EmptyState, ErrorState, Loading } from '@/components/ui';
+import { Button, EmptyState, ErrorState, Loading } from '@/components/ui';
+import { ImageDown } from 'lucide-react';
 import { isValidDate, manilaToday } from '@/lib/dates';
 import { bookingCount, freeNow, weekOf } from '@/lib/schedule';
 import { addDays } from '@/lib/dates';
@@ -29,6 +31,7 @@ export default function Schedule() {
 
   const [drawer, setDrawer] = useState(null); // { key, initial }
   const [openId, setOpenId] = useState(null);
+  const [sharing, setSharing] = useState(false); // the Share availability window
   const toast = useToast();
   const nowTick = useNow(30_000);
   const clock = manilaClock(nowTick);
@@ -141,6 +144,10 @@ export default function Schedule() {
             </TodayLine>
           </div>
           <div className="col-start-2 row-start-1 flex shrink-0 items-center gap-2 md:row-span-2 md:self-end">
+            {/* A picture of the day's open slots to send to whoever asks. Just the icon on phones (its name is still read out). */}
+            <Button variant="secondary" size="lg" icon={ImageDown} onClick={() => setSharing(true)} disabled={!day} className="max-md:w-12 max-md:px-0" data-testid="share-availability-button">
+              <span className="sr-only md:not-sr-only">Share availability</span>
+            </Button>
             <WalkInButton pending={walkIn.isPending} onClick={() => walkIn.mutate()} />
             <div className="hidden md:block">
               <NewReservationButton onClick={() => openDrawer({ date: liveToday })} disabled={!day} />
@@ -193,6 +200,7 @@ export default function Schedule() {
           />
         )}
         {openId && <ReservationPanel id={openId} onClose={() => setOpenId(null)} />}
+        {sharing && <ShareAvailability date={shownDate} today={liveToday} nowHour={clock.hour} onClose={() => setSharing(false)} />}
       </div>
     </div>
   );

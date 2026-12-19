@@ -1,6 +1,7 @@
 // Short messages that appear in the corner and fade on their own: "Booked PB-20261220-001", "Court is in use".
 // Use anywhere with: const toast = useToast(); toast.success('Saved.'); toast.error(err.message);
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { CircleAlert, CircleCheck, X } from 'lucide-react';
 
 const ToastContext = createContext(null);
 
@@ -39,14 +40,17 @@ function ToastItem({ toast, onDismiss }) {
   return (
     <div
       role={isError ? 'alert' : 'status'}
-      className={`pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border-l-4 bg-white px-4 py-3 text-sm text-navy-900 shadow-lift ring-1 ring-slate-200 ${isError ? 'border-red-700' : 'border-brand-600'}`}
+      className={`pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-xl border-l-4 bg-white py-2 pl-4 pr-2 text-sm text-navy-900 shadow-lift ring-1 ring-slate-200 ${isError ? 'border-red-700' : 'border-brand-600'}`}
     >
-      <span aria-hidden="true" className={`mt-0.5 font-bold ${isError ? 'text-red-700' : 'text-brand-700'}`}>
-        {isError ? '!' : '✓'}
-      </span>
-      <span className="flex-1 font-medium">{toast.text}</span>
-      <button type="button" onClick={() => onDismiss(toast.id)} className="-m-2 flex h-11 w-11 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100" aria-label="Dismiss message">
-        ✕
+      {/* Icon, words and the close button share one centre line; a longer message wraps and they stay centred on it. */}
+      {isError ? (
+        <CircleAlert size={18} strokeWidth={2.25} aria-hidden="true" className="shrink-0 text-red-700" />
+      ) : (
+        <CircleCheck size={18} strokeWidth={2.25} aria-hidden="true" className="shrink-0 text-brand-700" />
+      )}
+      <span className="min-w-0 flex-1 py-1.5 font-medium leading-5">{toast.text}</span>
+      <button type="button" onClick={() => onDismiss(toast.id)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-navy-900 pointer-coarse:h-11 pointer-coarse:w-11" aria-label="Dismiss message">
+        <X size={18} strokeWidth={2.25} aria-hidden="true" />
       </button>
     </div>
   );

@@ -23,7 +23,17 @@ beforeAll(async () => {
   await agent.post('/api/auth/login').send({ username: 'boss', password: 'Secret123!' });
 });
 
-const goodSettings = { venueName: 'Test Venue', openHour: 6, closeHour: 22, peakStartHour: 17, peakEndHour: 22 };
+const goodSettings = {
+  venueName: 'Test Venue',
+  venueAddress: '12 Court St., Manila',
+  contactNumber: '0917 000 0000',
+  facebookPage: 'facebook.com/testvenue',
+  bookingLink: 'testvenue.example/book',
+  openHour: 6,
+  closeHour: 22,
+  peakStartHour: 17,
+  peakEndHour: 22,
+};
 
 describe('settings validation', () => {
   it('rejects closing before opening', async () => {
@@ -42,6 +52,18 @@ describe('settings validation', () => {
     expect((await agent.put('/api/settings').send({ ...goodSettings, openHour: 6.5 })).status).toBe(400);
     expect((await agent.put('/api/settings').send({ ...goodSettings, closeHour: 25 })).status).toBe(400);
     expect((await agent.put('/api/settings').send({ ...goodSettings, venueName: '  ' })).status).toBe(400);
+  });
+
+  it('requires every business detail, trimmed and at most 120 characters', async () => {
+    for (const field of ['venueAddress', 'contactNumber', 'facebookPage', 'bookingLink']) {
+      const blank = await agent.put('/api/settings').send({ ...goodSettings, [field]: '   ' });
+      expect(blank.status).toBe(400);
+      expect(blank.body.errors.some((e) => e.path.includes(field))).toBe(true);
+      const missing = { ...goodSettings };
+      delete missing[field];
+      expect((await agent.put('/api/settings').send(missing)).status).toBe(400);
+      expect((await agent.put('/api/settings').send({ ...goodSettings, [field]: 'x'.repeat(121) })).status).toBe(400);
+    }
   });
 });
 

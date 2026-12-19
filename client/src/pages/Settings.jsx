@@ -1,4 +1,4 @@
-// Settings (admin only): venue name, opening hours and peak hours.
+// Settings (admin only): business details (printed on receipts and the availability image), opening hours and peak hours.
 // Changing these affects new bookings only; existing slots keep the price they were booked at.
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,9 +13,17 @@ import Intro from '@/components/Intro';
 const hour = (max) =>
   z.coerce.number({ error: 'Enter an hour.' }).int('Use a whole number.').min(0, 'Use 0 to ' + max).max(max, 'Use 0 to ' + max);
 
+// A required one-line detail, as the server checks it (1–120 characters).
+const detail = (what) => z.string().trim().min(1, `Enter ${what}.`).max(120, `Keep ${what} under 120 characters.`);
+const DETAILS = ['venueName', 'venueAddress', 'contactNumber', 'facebookPage', 'bookingLink'];
+
 const schema = z
   .object({
-    venueName: z.string().trim().min(1, 'Enter a venue name.'),
+    venueName: z.string().trim().min(1, 'Enter a venue name.').max(120, 'Keep the venue name under 120 characters.'),
+    venueAddress: detail('the address'),
+    contactNumber: detail('a contact number'),
+    facebookPage: detail('the Facebook page'),
+    bookingLink: detail('a booking link'),
     openHour: hour(23),
     closeHour: hour(24),
     peakStartHour: hour(23),
@@ -58,7 +66,7 @@ export default function Settings() {
   } = useForm({
     resolver: zodResolver(schema),
     values: data && {
-      venueName: data.venueName,
+      ...Object.fromEntries(DETAILS.map((k) => [k, data[k] ?? ''])),
       openHour: data.openHour,
       closeHour: data.closeHour,
       peakStartHour: data.peakStartHour,
@@ -70,6 +78,7 @@ export default function Settings() {
     mutationFn: (values) => put('/settings', values),
     onSuccess: (updated) => {
       qc.setQueryData(['settings'], updated);
+      qc.invalidateQueries({ queryKey: ['settings'] });
       setServerError('');
       toast.success('Settings saved.');
     },
@@ -97,11 +106,33 @@ export default function Settings() {
         })}
         className="space-y-4"
       >
-        <section className={card}>
-          <Field label="Venue name" error={errors.venueName?.message} hint="Shown at the top of the app and on exports.">
-            <input className={inputClass} {...register('venueName')} />
-          </Field>
-        </section>
+        <fieldset className={card}>
+          <legend className="float-left mb-1 w-full p-0 text-base font-bold">Business details</legend>
+          <p className={`${hint} clear-both mb-4`}>Shown on printed receipts and on the availability image.</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <Field label="Venue name" error={errors.venueName?.message}>
+                <input className={inputClass} autoComplete="organization" {...register('venueName')} />
+              </Field>
+            </div>
+            <div className="sm:col-span-2">
+              <Field label="Address" error={errors.venueAddress?.message}>
+                <input className={inputClass} autoComplete="street-address" {...register('venueAddress')} />
+              </Field>
+            </div>
+            <Field label="Contact number" error={errors.contactNumber?.message}>
+              <input className={inputClass} type="tel" autoComplete="tel" {...register('contactNumber')} />
+            </Field>
+            <Field label="Facebook page" error={errors.facebookPage?.message}>
+              <input className={inputClass} autoComplete="url" {...register('facebookPage')} />
+            </Field>
+            <div className="sm:col-span-2">
+              <Field label="Booking link" error={errors.bookingLink?.message}>
+                <input className={inputClass} autoComplete="url" {...register('bookingLink')} />
+              </Field>
+            </div>
+          </div>
+        </fieldset>
 
         <fieldset className={card}>
           <legend className="float-left mb-1 w-full p-0 text-base font-bold">Operating hours</legend>

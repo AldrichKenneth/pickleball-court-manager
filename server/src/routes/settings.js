@@ -7,9 +7,15 @@ import { adminOnly } from '../middleware/auth.js';
 const router = Router(); // mounted behind requireAuth
 
 const hour = (max) => z.number().int().min(0).max(max);
+// A required one-line detail (trimmed, 1–120 characters). Links are free text: no URL check beyond the length.
+const detail = (what) => z.string().trim().min(1, `Enter ${what}.`).max(120, `Keep ${what} under 120 characters.`);
 const settingsBody = z
   .object({
-    venueName: z.string().trim().min(1, 'Enter a venue name.'),
+    venueName: z.string().trim().min(1, 'Enter a venue name.').max(120, 'Keep the venue name under 120 characters.'),
+    venueAddress: detail('the address'),
+    contactNumber: detail('a contact number'),
+    facebookPage: detail('the Facebook page'),
+    bookingLink: detail('a booking link'),
     openHour: hour(23),
     closeHour: hour(24),
     peakStartHour: hour(23),

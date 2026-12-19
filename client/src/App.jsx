@@ -12,6 +12,7 @@ import Addons from '@/pages/Addons';
 import Dashboard from '@/pages/Dashboard';
 import Reports from '@/pages/Reports';
 import Users from '@/pages/Users';
+import Receipt from '@/pages/Receipt';
 
 export default function App() {
   return (
@@ -21,6 +22,8 @@ export default function App() {
 
         {/* Any logged-in user */}
         <Route element={<ProtectedRoute />}>
+          {/* A printable page of its own: signed in, but outside the app's shell. */}
+          <Route path="reservations/:id/receipt" element={<Receipt />} />
           <Route element={<Layout />}>
             <Route index element={<Dashboard />} />
             <Route path="schedule" element={<Schedule />} />

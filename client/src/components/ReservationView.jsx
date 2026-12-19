@@ -1,12 +1,12 @@
 // A reservation's details and everything you can do to it: take payments, complete, no-show, cancel,
 // reopen, edit notes and add-ons, void a payment (admin). Used by the schedule panel and the details page.
 import { useEffect, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Printer, Trash2 } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { del, get, patch, post, put } from '@/api/client';
 import { PaymentBadge, RESERVATION_KEYS, StatusBadge } from '@/components/reservationBits';
-import { Button, ErrorState, Field, Loading, Modal, hourLabel, inputClass, peso } from '@/components/ui';
+import { Button, ErrorState, Field, Loading, Modal, buttonClass, hourLabel, inputClass, peso } from '@/components/ui';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { formatDate } from '@/lib/dates';
@@ -17,13 +17,17 @@ const Row = ({ label, children, strong }) => (
     <span className={`num text-right ${strong ? 'font-bold' : 'font-semibold'}`}>{children}</span>
   </div>
 );
-const Section = ({ title, action, children }) => (
-  <section className="mt-6">
-    <div className="mb-2 flex items-center justify-between gap-3">
-      <h3 className="text-sm font-bold">{title}</h3>
-      {action}
+// Every section of a reservation opens the same way: its name and, at the right, one compact button, centred on one
+// line (the line keeps the button's height even when there is none, so every section starts the same), then 12px of
+// space before what it holds. Sections sit 28px apart.
+const Section = ({ title, action, description, className = '', children }) => (
+  <section className={`mt-7 ${className}`}>
+    <div className="flex min-h-9 items-center justify-between gap-3 pointer-coarse:min-h-11">
+      <h3 className="text-[15px] font-bold leading-6 text-navy-900">{title}</h3>
+      {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
     </div>
-    {children}
+    {description && <p className="mt-0.5 text-xs text-slate-600">{description}</p>}
+    <div className="mt-3">{children}</div>
   </section>
 );
 const Card = ({ children, className = '' }) => <div className={`divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white px-4 ${className}`}>{children}</div>;
@@ -380,7 +384,16 @@ export default function ReservationView({ id, onDeleted }) {
       </Card>
 
       {/* Money: the balance first, with the action that clears it */}
-      <Section title="Payment">
+      <Section
+        title="Payment"
+        action={
+          <a href={`${base}/receipt`} target="_blank" rel="noopener" className={buttonClass('secondary', '', 'sm')} data-testid="print-receipt">
+            <Printer size={15} strokeWidth={2.25} aria-hidden="true" />
+            Print receipt
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        }
+      >
         {(owed || settled) && (
           <div
             className={`mb-3 flex items-center justify-between gap-3 rounded-2xl p-4 ${owed ? 'bg-navy-900 text-white' : 'bg-brand-100 text-brand-800'}`}
@@ -436,7 +449,7 @@ export default function ReservationView({ id, onDeleted }) {
           title="Add-ons"
           action={
             canEditAddOns && (
-              <Button variant="secondary" className="-my-1" onClick={() => setModal('addons')}>
+              <Button variant="secondary" size="sm" onClick={() => setModal('addons')}>
                 Edit add-ons
               </Button>
             )
@@ -505,13 +518,15 @@ export default function ReservationView({ id, onDeleted }) {
       )}
 
       {user.role === 'admin' && (
-        <section className="mt-8 border-t border-slate-200 pt-5">
-          <h3 className="text-sm font-bold">Delete record</h3>
-          <p className="mb-3 mt-1 text-xs text-slate-600">Admin only. For test bookings or mistakes: removes the record and its payments everywhere.</p>
+        <Section
+          title="Delete record"
+          description="Admin only. For test bookings or mistakes: removes the record and its payments everywhere."
+          className="mt-8! border-t border-slate-200 pt-6"
+        >
           <Button variant="dangerOutline" icon={Trash2} onClick={() => setModal('delete')}>
             Delete reservation…
           </Button>
-        </section>
+        </Section>
       )}
 
       {modal === 'delete' && (

@@ -1462,7 +1462,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"venueName\": \"Smash Pickle Club\",\n  \"openHour\": 6,\n  \"closeHour\": 22,\n  \"peakStartHour\": 17,\n  \"peakEndHour\": 22\n}",
+              "raw": "{\n  \"venueName\": \"Smash Pickle Club\",\n  \"venueAddress\": \"[Venue address]\",\n  \"contactNumber\": \"[Contact number]\",\n  \"facebookPage\": \"[Facebook page]\",\n  \"bookingLink\": \"[Booking link]\",\n  \"openHour\": 6,\n  \"closeHour\": 22,\n  \"peakStartHour\": 17,\n  \"peakEndHour\": 22\n}",
               "options": {
                 "raw": {
                   "language": "json"

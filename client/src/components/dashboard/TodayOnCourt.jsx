@@ -14,10 +14,29 @@ const KIND = {
   partial: { box: 'border-amber-600/50 bg-amber-50 text-amber-900', seg: 'bg-amber-500', word: 'partly paid' },
   unpaid: { box: 'border-red-600/40 bg-red-50 text-red-800', seg: 'bg-red-500', word: 'unpaid' },
   inplay: { box: 'border-navy-900 bg-navy-900 text-white', seg: 'bg-navy-900', word: 'in play' },
-  done: { box: 'border-slate-200 bg-slate-100 text-slate-600', seg: 'bg-slate-300', word: 'done' },
+  done: { box: 'border-slate-300 bg-slate-200/80 text-slate-700', seg: 'bg-slate-400/70', word: 'done' },
   noshow: { box: 'border-slate-200 bg-slate-100 text-slate-600', seg: 'bg-slate-300', word: 'no-show' },
 };
 const kindOf = (b) => KIND[b.kind] ?? KIND.unpaid;
+
+// The same red as the Schedule's NOW marker.
+const NOW_RED = '#d92d20';
+
+// Time left on a booking that is on court now, to the minute, the same words as the Schedule.
+function timeLeft(b, nowFraction) {
+  const min = Math.max(0, Math.round((b.endHour - nowFraction) * 60));
+  const text = min <= 0 ? 'Ends now' : min < 60 ? `${min} min left` : `${Math.floor(min / 60)} hr${min % 60 ? ` ${min % 60} min` : ''} left`;
+  const short = min <= 0 ? 'Ends now' : min < 60 ? `${min}m left` : `${Math.floor(min / 60)}h ${min % 60}m`;
+  const done = Math.min(1, Math.max(0, (nowFraction - b.startHour) / b.hours));
+  return { min, text, short, done, ending: min <= 10 };
+}
+
+// Thin bar along the bottom of a booking that is on court: how much of it has been played. Amber in its last 10 minutes.
+const PlayBar = ({ t }) => (
+  <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[3px] bg-white/15">
+    <span className={`block h-full transition-[width] duration-500 motion-reduce:transition-none ${t.ending ? 'bg-[#fbbf24]' : 'bg-lime-400'}`} style={{ width: `${t.done * 100}%` }} />
+  </span>
+);
 
 const blockLabel = (b) =>
   ({
@@ -34,22 +53,29 @@ const shortLabel = (b) => ({ paid: 'Paid', partial: 'Due', unpaid: 'Unpaid', inp
 
 const blockSentence = (b, courtName) => `${b.customerName}, ${courtName}, ${hourLabel(b.startHour)} to ${hourLabel(b.endHour)}, ${kindOf(b).word}`;
 
-const HATCH_PAST = 'repeating-linear-gradient(135deg, rgb(100 116 139 / .07) 0 5px, transparent 5px 10px)';
+// Hours already gone today: a plain, very light grey wash. Stripes are kept for maintenance only, so stripes always
+// mean "not open for booking".
+const PAST_WASH = 'rgb(100 116 139 / .07)';
 const HATCH_MAINT = 'repeating-linear-gradient(135deg, rgb(100 116 139 / .22) 0 6px, rgb(100 116 139 / .08) 6px 12px)';
 
-function statusPill(state) {
-  if (state === 'inplay') return <Pill tone="navy">In play</Pill>;
+function statusPill(state, t) {
+  if (state === 'inplay')
+    return (
+      <Pill tone="navy" className="num">
+        {t ? <span className={t.ending ? 'text-[#fbbf24]' : undefined}>{t.text}</span> : 'In play'}
+      </Pill>
+    );
   if (state === 'free') return <Pill tone="paid">Free now</Pill>;
   return <Pill>{{ maintenance: 'Maintenance', closed: 'Closed', done: 'Done' }[state]}</Pill>;
 }
 
-function Legend() {
+function Legend({ settings }) {
   const items = [
     ['Paid', 'bg-brand-500'],
     ['Partly paid', 'bg-amber-500'],
     ['Unpaid', 'bg-red-500'],
     ['In play', 'bg-navy-900'],
-    ['Done', 'bg-slate-300'],
+    ['Done', 'bg-slate-400/70'],
   ];
   return (
     <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600" aria-label="Colour key">
@@ -60,12 +86,20 @@ function Legend() {
         </li>
       ))}
       <li className="flex items-center gap-1.5">
+        <span aria-hidden="true" className="h-3 w-0.5 rounded" style={{ background: NOW_RED }} />
+        Now
+      </li>
+      <li className="flex items-center gap-1.5">
+        <span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm border border-slate-200" style={{ background: PAST_WASH }} />
+        Past
+      </li>
+      <li className="flex items-center gap-1.5">
         <span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm border border-slate-300" style={{ backgroundImage: HATCH_MAINT }} />
         Maintenance
       </li>
       <li className="flex items-center gap-1.5">
         <span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm border border-yellow-200 bg-peak" />
-        Peak hours
+        Peak {hourLabel(settings.peakStartHour)}–{hourLabel(settings.peakEndHour)}
       </li>
     </ul>
   );
@@ -86,26 +120,36 @@ function Timeline({ day, summaries, nowFraction }) {
 
   return (
     <div className="relative" data-testid="timeline">
-      {/* hour labels, with the NOW and PEAK flags above them */}
+      {/* Two lanes above the courts: the hours, then the NOW pill alone in a lane of its own (nothing else is ever drawn
+          there, so nothing can sit under it), right above the courts so the red line runs straight down from it without
+          crossing an hour label. The pill slides with the time and stays inside the track at both ends: it is shifted
+          left by the same share of its own width as the time is across the day. Peak hours are named in the key under
+          the chart, not up here. */}
       <div className="grid grid-cols-[11rem_1fr]">
         <div />
-        <div className="relative h-14">
-          <span
-            className="absolute top-0 rounded-md bg-yellow-100 px-2 py-0.5 text-[11px] font-bold text-yellow-900"
-            style={{ left: `${at(peakStartHour)}%` }}
-          >
-            Peak {hourLabel(peakStartHour)}–{hourLabel(peakEndHour)}
-          </span>
-          {nowPct !== null && (
-            <span className="num absolute top-0 z-10 -translate-x-1/2 whitespace-nowrap rounded-md bg-navy-900 px-2 py-0.5 text-[11px] font-bold text-lime-400" style={{ left: `${Math.min(Math.max(nowPct, 5), 95)}%` }}>
-              Now {nowLabel}
-            </span>
-          )}
-          {hours.map((h) => (
-            <span key={h} className="absolute bottom-1 pl-1 text-[11px] font-semibold text-slate-600" style={{ left: `${at(h)}%` }}>
-              {hourLabel(h)}
-            </span>
-          ))}
+        <div className="relative">
+          <div className="relative h-6">
+            {hours.map((h) => (
+              <span
+                key={h}
+                className={`num absolute bottom-1 pl-1 text-[11px] font-semibold ${h === nowH && nowPct !== null ? 'text-navy-900' : 'text-slate-600'}`}
+                style={{ left: `${at(h)}%` }}
+              >
+                {hourLabel(h)}
+              </span>
+            ))}
+          </div>
+          <div className={`relative ${nowPct !== null ? 'h-8' : 'h-2'}`}>
+            {nowPct !== null && (
+              <span
+                className="num absolute top-1 z-10 inline-flex h-6 items-center whitespace-nowrap rounded-full px-2.5 text-[11px] font-extrabold text-white"
+                style={{ left: `${nowPct}%`, transform: `translateX(-${nowPct}%)`, background: NOW_RED, boxShadow: '0 2px 6px rgb(217 45 32 / .35)' }}
+                data-testid="now-pill"
+              >
+                Now {nowLabel}
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
@@ -124,7 +168,7 @@ function Timeline({ day, summaries, nowFraction }) {
               <div className="relative" style={{ height: rowH }}>
                 <div aria-hidden="true" className="absolute inset-y-0 bg-peak" style={{ left: `${at(peakStartHour)}%`, width: `${at(peakEndHour) - at(peakStartHour)}%` }} />
                 <div aria-hidden="true" className="absolute inset-0" style={grid} />
-                {nowPct !== null && <div aria-hidden="true" className="absolute inset-y-0 left-0" style={{ width: `${nowPct}%`, backgroundImage: HATCH_PAST }} />}
+                {nowPct !== null && <div aria-hidden="true" className="absolute inset-y-0 left-0" style={{ width: `${nowPct}%`, background: PAST_WASH }} />}
                 {court.status !== 'active' && (
                   <div className="absolute inset-0 flex items-center px-3 text-xs font-semibold text-slate-600" style={{ backgroundImage: HATCH_MAINT }}>
                     Maintenance, not open for booking
@@ -133,21 +177,36 @@ function Timeline({ day, summaries, nowFraction }) {
                 {s.blocks.map((b) => {
                   const k = kindOf(b);
                   const style = { left: `${at(b.startHour)}%`, width: `calc(${(b.hours / span) * 100}% - 4px)`, top: 5, bottom: 5, marginLeft: 2 };
-                  const cls = `absolute z-[3] flex min-w-0 flex-col justify-center overflow-hidden rounded-lg border px-1.5 text-left leading-tight ${k.box}`;
+                  // A one-hour block on a laptop is only about 50px wide: tighter padding and smaller words there (container query),
+                  // so the second line fits instead of being cut ("Unpaid", "35m").
+                  const cls = `@container absolute z-[3] flex min-w-0 flex-col justify-center overflow-hidden rounded-lg border px-1 text-left leading-tight ${b.hours === 1 ? '' : 'px-1.5'} ${k.box}`;
+                  const t = b.kind === 'inplay' ? timeLeft(b, nowFraction) : null;
                   const body = (
                     <>
-                      <span className="truncate text-xs font-bold">{b.hours === 1 ? firstName(b.customerName) : b.customerName}</span>
-                      <span className="truncate text-[11px] font-medium">
-                        {b.kind === 'inplay' && <span aria-hidden="true" className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-lime-400" />}
-                        {b.hours === 1 ? shortLabel(b) : blockLabel(b)}
-                      </span>
+                      <span className="truncate text-[11px] font-bold @[4.5rem]:text-xs">{b.hours === 1 ? firstName(b.customerName) : b.customerName}</span>
+                      {t ? (
+                        <span className={`num truncate text-[10px] font-bold @[4.5rem]:text-[11px] ${t.ending ? 'text-[#fbbf24]' : 'text-lime-400'}`}>
+                          {b.hours === 1 ? (
+                            <>
+                              <span className="@[4.5rem]:hidden">{t.min}m</span>
+                              <span className="hidden @[4.5rem]:inline">{t.short}</span>
+                            </>
+                          ) : (
+                            t.text
+                          )}
+                        </span>
+                      ) : (
+                        <span className="truncate text-[10px] font-medium @[4.5rem]:text-[11px]">{b.hours === 1 ? shortLabel(b) : blockLabel(b)}</span>
+                      )}
+                      {t && <PlayBar t={t} />}
                     </>
                   );
+                  const sentence = `${blockSentence(b, court.name)}${t ? `, ${t.min} minutes left` : ''}`;
                   return b.reservationId ? (
-                    <Link key={b.id} to={`/reservations/${b.reservationId}`} className={`${cls} hover:brightness-95`} style={style} title={blockSentence(b, court.name)}>
+                    <Link key={b.id} to={`/reservations/${b.reservationId}`} className={`${cls} hover:brightness-95`} style={style} title={sentence}>
                       {body}
                       {/* The visible words stay the start of the link's name; the rest is for screen readers. */}
-                      <span className="sr-only">. {blockSentence(b, court.name)}</span>
+                      <span className="sr-only">. {sentence}</span>
                     </Link>
                   ) : (
                     <div key={b.id} className={cls} style={style}>
@@ -159,9 +218,15 @@ function Timeline({ day, summaries, nowFraction }) {
             </div>
           );
         })}
+        {/* NOW: a thin red line from the pill down through the courts, under the bookings, with a dot at the foot. */}
         {nowPct !== null && (
-          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 z-[2] w-0.5 bg-navy-900" style={{ left: `calc(11rem + (100% - 11rem) * ${nowPct / 100})` }}>
-            <span className="absolute -bottom-1 -left-[3px] h-2 w-2 rounded-full bg-navy-900" />
+          <div
+            aria-hidden="true"
+            data-testid="now-line"
+            className="pointer-events-none absolute -top-1 bottom-0 z-[2] w-0.5 -translate-x-1/2"
+            style={{ left: `calc(11rem + (100% - 11rem) * ${nowPct / 100})`, background: NOW_RED }}
+          >
+            <span className="absolute -bottom-1 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full ring-2 ring-white" style={{ background: NOW_RED }} />
           </div>
         )}
       </div>
@@ -171,14 +236,16 @@ function Timeline({ day, summaries, nowFraction }) {
 
 // ---------- tablet and phone rows ----------
 
-function segments(s, day) {
+// One small tile per open hour. Empty hours already gone today are a shade darker than empty hours still to come
+// (the same "past" wash as the desktop timeline); only maintenance is striped.
+function segments(s, day, nowFraction) {
   const { openHour, closeHour } = day.settings;
   return Array.from({ length: closeHour - openHour }, (_, i) => {
     const h = openHour + i;
     const b = s.blocks.find((x) => x.startHour <= h && h < x.endHour);
     if (b) return { h, cls: kindOf(b).seg };
     if (s.court.status !== 'active') return { h, cls: 'bg-slate-300/70' };
-    return { h, cls: 'bg-slate-100' };
+    return { h, cls: nowFraction != null && h + 1 <= nowFraction ? 'bg-slate-200/80' : 'bg-slate-100' };
   });
 }
 
@@ -222,16 +289,16 @@ function CourtRow({ s, day, nowFraction }) {
               {s.utilization !== null && ` · ${s.utilization}%`}
             </span>
           </span>
-          {statusPill(s.state)}
+          {statusPill(s.state, s.state === 'inplay' && s.current ? timeLeft(s.current, nowFraction) : null)}
         </span>
         <span className="mt-1 block truncate text-sm text-slate-600">{sentence}</span>
         <span role="img" aria-label={aria} className="relative mt-2 block h-3">
           <span className="flex h-full gap-[2px]" aria-hidden="true">
-            {segments(s, day).map((g) => (
+            {segments(s, day, nowFraction).map((g) => (
               <span key={g.h} className={`h-full flex-1 rounded-[3px] ${g.cls}`} style={g.cls.includes('300/70') ? { backgroundImage: HATCH_MAINT } : undefined} />
             ))}
           </span>
-          {nowPct !== null && <span aria-hidden="true" className="absolute -top-1 -bottom-1 w-0.5 -translate-x-1/2 rounded bg-navy-900 ring-2 ring-white" style={{ left: `${nowPct}%` }} />}
+          {nowPct !== null && <span aria-hidden="true" className="absolute -top-1 -bottom-1 w-0.5 -translate-x-1/2 rounded ring-2 ring-white" style={{ left: `${nowPct}%`, background: NOW_RED }} />}
         </span>
       </button>
       {open && (
@@ -322,7 +389,7 @@ export default function TodayOnCourt({ query, nowMinute }) {
         </>
       )}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-slate-100 pt-3">
-        <Legend />
+        <Legend settings={day.settings} />
         {freeText && <p className="text-sm text-slate-600">Free right now: <b className="font-semibold text-navy-900">{freeText}</b></p>}
       </div>
     </Panel>

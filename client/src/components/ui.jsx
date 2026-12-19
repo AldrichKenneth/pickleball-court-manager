@@ -24,14 +24,15 @@ const buttonBase =
 
 // The classes of a button, for links that should look like one.
 // size 'lg' is for the main action of a screen ("Add court", "New reservation"): the first thing the eye should find.
-const sizes = { md: '', lg: 'min-h-12 px-6 text-base pointer-coarse:min-h-12' };
+// sm: a compact button for the right end of a section heading (still 44px tall on touch screens).
+const sizes = { md: '', sm: 'min-h-9! gap-1.5! px-3! py-1.5! text-[13px]! pointer-coarse:min-h-11!', lg: 'min-h-12 px-6 text-base pointer-coarse:min-h-12' };
 export const buttonClass = (variant = 'primary', extra = '', size = 'md') => `${buttonBase} ${buttonStyles[variant]} ${sizes[size]} ${extra}`;
 
 // `icon` (a lucide icon) goes before the words, sized to the button. Every screen's main action uses size 'lg' with an icon.
 export function Button({ variant = 'primary', size = 'md', icon: Icon, className = '', children, ...props }) {
   return (
     <button className={buttonClass(variant, className, size)} {...props}>
-      {Icon && <Icon size={size === 'lg' ? 20 : 17} strokeWidth={2.25} aria-hidden="true" className="shrink-0" />}
+      {Icon && <Icon size={size === 'lg' ? 20 : size === 'sm' ? 15 : 17} strokeWidth={2.25} aria-hidden="true" className="shrink-0" />}
       {children}
     </button>
   );
