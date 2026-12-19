@@ -46,25 +46,44 @@ export function BookingsCard({ s, util }) {
   );
 }
 
+// What the "Received today" cards say under the big number: how the money came in, and how many payments it was.
+const METHOD_LABEL = { cash: 'Cash', gcash: 'GCash', other: 'Other' };
+const METHOD_ORDER = ['cash', 'gcash', 'other'];
+
+function receivedDetail(s) {
+  const count = s.paymentsToday ?? 0;
+  if (!s.collectedToday || count === 0) return { empty: true, methods: [], count: 0 };
+  const byMethod = s.collectedTodayByMethod ?? {};
+  return {
+    empty: false,
+    methods: METHOD_ORDER.filter((m) => byMethod[m] > 0).map((m) => ({ key: m, label: METHOD_LABEL[m], amount: byMethod[m] })),
+    count,
+  };
+}
+
+// "Cash ₱120,000   GCash ₱158,200" then "64 payments". Each method stays on one line, so a narrow card stacks them cleanly (no separator dots, which would end up at the start of a wrapped line).
+function ReceivedDetail({ detail, className = '', numClass = 'font-bold text-navy-900' }) {
+  if (detail.empty) return <span className={className}>No payments yet today</span>;
+  return (
+    <span className={className}>
+      <span className="flex flex-wrap gap-x-3">
+        {detail.methods.map((m) => (
+          <span key={m.key} className="whitespace-nowrap">
+            {m.label} <span className={`num ${numClass}`}>{peso(m.amount)}</span>
+          </span>
+        ))}
+      </span>
+      <span className="mt-0.5 block">{detail.count} {detail.count === 1 ? 'payment' : 'payments'}</span>
+    </span>
+  );
+}
+
 export function CollectedCard({ s }) {
   if (!s) return <Skeleton className="h-36" />;
-  const { collectedToday: got } = s;
-  const due = s.reservationsToday.bookedAmount;
-  const text = `${peso(got)} of ${peso(due)} booked today`;
   return (
-    <Card to="/reports" label="Collected today" testId="stat-collected">
-      <span className="num mt-2 text-3xl font-extrabold leading-none">{peso(got)}</span>
-      <span className="mt-2 text-sm text-slate-600">
-        {due > 0 ? (
-          <>
-            of {peso(due)} booked
-            {got <= due && <span className="num font-bold text-navy-900"> · {pct(got, due)}%</span>}
-          </>
-        ) : (
-          'Nothing booked for today yet'
-        )}
-      </span>
-      {due > 0 && <Meter className="mt-3 h-2" tone="lime" value={got} max={due} label="Collected today" text={text} />}
+    <Card to="/reports" label="Received today" testId="stat-collected">
+      <span className="num mt-2 text-3xl font-extrabold leading-none">{peso(s.collectedToday)}</span>
+      <ReceivedDetail detail={receivedDetail(s)} className="mt-2 text-sm text-slate-600" />
     </Card>
   );
 }
@@ -103,22 +122,13 @@ export function UnpaidCard({ s }) {
 // Phones: one dark summary card instead of two separate cards.
 export function PhoneHero({ s, util, courtsInPlay, courtsTotal }) {
   if (!s) return <Skeleton className="h-52 bg-navy-800/80" />;
-  const got = s.collectedToday;
-  const due = s.reservationsToday.bookedAmount;
   const booked = util?.overall?.bookedHours ?? s.reservationsToday.hours;
   const available = util?.overall?.availableHours ?? 0;
   return (
     <div className="on-navy rounded-2xl bg-navy-900 p-5 text-white shadow-card" data-testid="stat-reservations">
-      <div className="text-sm font-semibold text-[#c7cfe6]">Collected today</div>
-      <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
-        <span className="num text-4xl font-extrabold leading-none">{peso(got)}</span>
-        {due > 0 && <span className="text-sm text-[#c7cfe6]">of {peso(due)} booked</span>}
-      </div>
-      {due > 0 && (
-        <div className="mt-3 overflow-hidden rounded-full bg-white/15" role="meter" aria-label="Collected today" aria-valuemin={0} aria-valuemax={due} aria-valuenow={Math.min(got, due)} aria-valuetext={`${peso(got)} of ${peso(due)} booked today`}>
-          <div className="h-2 rounded-full bg-lime-400" style={{ width: `${Math.min(100, pct(got, due))}%` }} />
-        </div>
-      )}
+      <div className="text-sm font-semibold text-[#c7cfe6]">Received today</div>
+      <div className="num mt-1 text-4xl font-extrabold leading-none">{peso(s.collectedToday)}</div>
+      <ReceivedDetail detail={receivedDetail(s)} className="mt-2 block text-sm text-[#c7cfe6]" numClass="font-bold text-white" />
       <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-white/15 pt-4">
         <div>
           <dd className="num text-xl font-bold">{s.reservationsToday.count}</dd>

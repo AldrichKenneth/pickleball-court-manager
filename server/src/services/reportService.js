@@ -167,7 +167,12 @@ export async function dashboardSummary({ date }) {
       hours: reservations.reduce((s, r) => s + r.hours, 0),
       bookedAmount: reservations.reduce((s, r) => s + r.totalAmount, 0),
     },
+    // Money RECEIVED on this day (payments dated this Manila day, voided ones left out), whichever day the booking is for:
+    // a deposit for next week or the balance of last week counts too. So it is not comparable to
+    // reservationsToday.bookedAmount, which is the price of the games played today.
     collectedToday: today.total,
+    paymentsToday: today.paymentCount,
+    collectedTodayByMethod: Object.fromEntries(Object.entries(today.byMethod).filter(([, amount]) => amount > 0)), // only methods used
     collectedMonth: month.total,
     unpaid: { count: unpaid.count, balance: unpaid.balance, overdueCount: unpaid.overdueCount, overdueBalance: unpaid.overdueBalance },
     reservations: reservations.map((r) => withDerived(r)),

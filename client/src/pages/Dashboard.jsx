@@ -54,7 +54,8 @@ export default function Dashboard() {
   const courtsInPlay = day.data ? day.data.courts.filter((c) => c.hours.some((h) => h.hour === nowHour && h.reservation?.status === 'reserved' && h.state === 'booked')).length : 0;
   const change = month.data && lastMonth.data ? pctChange(sum(month.data.series), lastMonth.data.total) : null;
   const previousLabel = rangeLabel(prev.from, prev.to);
-  const pendingToday = s ? Math.max(s.reservationsToday.bookedAmount - s.collectedToday, 0) : 0;
+  // Still to collect on today's games (not the cash received today, which can be for other days).
+  const pendingToday = s ? s.reservations.reduce((sum, r) => sum + (r.balance ?? 0), 0) : 0;
   const hasAttention = (s?.needsPayment.length ?? 0) > 0;
 
   const updated = summary.dataUpdatedAt ? clock12(summary.dataUpdatedAt) : null;

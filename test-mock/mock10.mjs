@@ -151,7 +151,7 @@ http.createServer((req, res) => {
       const date = q.get('date') || '2026-12-15'; const monthFrom = date.slice(0, 7) + '-01';
       const act = reservations.filter((r) => r.date === date && r.status !== 'cancelled').sort((a, b) => a.startHour - b.startHour);
       const un = unpaidList(date); const tot = unpaidTotals(un, date);
-      return send(res, 200, { date, monthFrom, reservationsToday: { count: act.length, hours: act.reduce((s, r) => s + r.hours, 0), bookedAmount: act.reduce((s, r) => s + r.totalAmount, 0) }, collectedToday: collected(date, date).total, collectedMonth: collected(monthFrom, date).total, unpaid: tot, reservations: act.map(row), needsPayment: un.slice(0, 5).map((r) => ({ ...row(r), overdue: r.date < date })) });
+      return send(res, 200, { date, monthFrom, reservationsToday: { count: act.length, hours: act.reduce((s, r) => s + r.hours, 0), bookedAmount: act.reduce((s, r) => s + r.totalAmount, 0) }, collectedToday: collected(date, date).total, paymentsToday: [...collected(date, date).totals.values()].reduce((n, x) => n + x.count, 0), collectedTodayByMethod: Object.fromEntries(Object.entries(collected(date, date).byMethod).filter(([, v]) => v > 0)), collectedMonth: collected(monthFrom, date).total, unpaid: tot, reservations: act.map(row), needsPayment: un.slice(0, 5).map((r) => ({ ...row(r), overdue: r.date < date })) });
     }
     if (p === '/api/reports/revenue') return guard(res, () => {
       const groupBy = q.get('groupBy') || 'day'; const to = q.get('to') || '2026-12-15';

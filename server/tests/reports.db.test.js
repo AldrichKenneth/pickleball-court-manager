@@ -245,6 +245,10 @@ describe('dashboard summary for Dec 15', () => {
     const s = await get('/api/dashboard/summary?date=2026-12-15');
     expect(s.reservationsToday).toEqual({ count: 3, hours: 5, bookedAmount: 1800 }); // R1 + R2 + R3, cancelled R6 left out
     expect(s.collectedToday).toBe(950);
+    // Manila Dec 15 = Dec 14 16:00Z to Dec 15 16:00Z: R1's 600 cash (00:30Z), R2's 150 GCash (Dec 14 17:00Z) and the cancelled booking's 200 cash (03:00Z).
+    // Dec 14's 300 (02:00Z) and its voided GCash 300 and Dec 13's 100 are outside or voided.
+    expect(s.paymentsToday).toBe(3);
+    expect(s.collectedTodayByMethod).toEqual({ cash: 800, gcash: 150 }); // no "other" key: that method had no payments
     expect(s.collectedMonth).toBe(1800); // Dec 1 to 15: 450 + 100 + 300 + 950
     expect(s.monthFrom).toBe('2026-12-01');
     expect(s.unpaid).toEqual({ count: 3, balance: 1400, overdueCount: 1, overdueBalance: 350 });
@@ -265,6 +269,8 @@ describe('dashboard summary for Dec 15', () => {
     const s = await get('/api/dashboard/summary?date=2026-12-02');
     expect(s.reservationsToday).toEqual({ count: 0, hours: 0, bookedAmount: 0 });
     expect(s.collectedToday).toBe(0);
+    expect(s.paymentsToday).toBe(0);
+    expect(s.collectedTodayByMethod).toEqual({});
     expect(s.collectedMonth).toBe(450); // only R8's payment on Dec 1
   });
 });

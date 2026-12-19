@@ -97,7 +97,7 @@ server/
     services/     business rules shared by routes (slotService.js now; bookingService, paymentService later)
     middleware/   auth (cookie or Bearer), role guard, Zod validation, error handler
     lib/          dates (Manila time), pricing, error helpers, shared Zod schemas
-    scripts/      seed.js (+ demoData.js), backup.js
+    scripts/      seed.js (+ demoData.js), backup.js, reset.js, seedLoad.js (+ loadData.js, loadCheck.js)
   tests/          vitest tests (*.db.test.js need a database and run with npm run test:db)
 docs/             API collection (Postman format) and environment file
 backups/          created by npm run backup (git-ignored)
@@ -186,6 +186,78 @@ npm run dev
 ```
 
 Close that terminal (or run `Remove-Item Env:MONGODB_URI`) to go back to your real database.
+
+### Start over: reset the data
+
+```
+cd server
+npm run reset
+```
+
+Wipes **everything** in the database and puts the defaults back, like a fresh install: one admin (the username and
+password from `server/.env`), default settings, 3 courts and the Walk-in guest. The 3 courts are the seed's, so re-add
+or rename yours on the Courts page. Anyone still logged in has to log in again.
+
+```
+npm run reset:bookings
+```
+
+Keeps your users, courts, settings and add-ons, and deletes only the bookings, payments, booked hours, customers and the
+deletion log. Nobody has to log in again.
+
+Both show what will be deleted, then wait until you **type the database name**; anything else cancels. A backup is
+taken first (`npm run backup`, so it needs the MongoDB Database Tools); if the backup fails, nothing is deleted.
+Add `--no-backup` to skip it, or `--samples` / `--demo` (full reset only) to add the sample customers or the demo week
+afterwards:
+
+```
+npm run reset -- --samples
+```
+
+A misspelled option stops with an error instead of being ignored.
+
+### Load test: believable data for a busy venue
+
+Fills a **separate** database with two weeks of believable data for a 4-court venue that is open all day (12 AM to
+12 AM, peak 5 PM to 12 AM), so you can look at every screen with realistic numbers. It only runs on a database with
+`load` in its name, so it can never touch your real data. In PowerShell:
+
+```
+$env:MONGODB_URI="mongodb://127.0.0.1:27017/pickleball_load"
+cd server
+npm run seed:load
+npm run dev
+```
+
+What you get: 120 customers, 10 days of history, today, and the next 3 days. A few dozen bookings a day, busy evenings
+and quiet nights, a few regulars who book again and again, and some walk-ins (the Walk-in guest). People pay in cash or
+GCash when they book or when they play. A few bookings are part-paid or unpaid, and there are some no-shows,
+cancellations and refunds. No payment is ever dated in the future, and the coming days are emptier than today because
+people have not booked them yet. The data follows a fixed pattern, so rebuilding it on the same day with the same options gives the same result.
+
+When it finishes it prints how long the heaviest screens take to answer (dashboard, schedule, reservation list and
+search, customers, reports, CSV exports): under 0.3 s is fast, under 1 s is ok, over that is SLOW. Log in with the admin
+from `server/.env` and click through the screens. The venue is named "LOAD TEST" so it cannot be mistaken for the real
+one. To go back to your real data, close that terminal or run `Remove-Item Env:MONGODB_URI`.
+
+Options go after `--`:
+
+```
+npm run seed:load -- --days=30 --fresh
+```
+
+`--days=` how many days of history, 1 to 1095 (default 10), `--customers=` up to 20,000 (default 120), `--courts=` up to 24
+(default 4), `--fresh` wipes the load database first (without it, a database that already has data is left alone),
+`--no-check` skips the timing report.
+
+**Stress test:** to see how the app copes with a year of a big venue, make it bigger:
+
+```
+npm run seed:load -- --days=365 --courts=12 --customers=3000 --fresh
+```
+
+The CSV export refuses more than 10,000 reservations at once by design ("narrow the dates"), so on a load this big the
+"export everything" line in the report shows HTTP 400.
 
 ### Deleting a reservation (admin only)
 

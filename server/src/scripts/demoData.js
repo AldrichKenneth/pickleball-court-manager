@@ -46,9 +46,51 @@ const atManila = (date, hour, minute = 0) => {
 const round50 = (n) => Math.max(50, Math.round(n / 50) * 50);
 
 // courts: active courts (with rates). settings: openHour, closeHour, peak hours. addons: [{ _id, name, unitPrice }].
+// perDay: how many bookings to TRY to place per court per day, [low, high] (clashes are dropped, so fewer land). The
+// defaults make the quiet demo week; the load test passes bigger numbers. pickCustomer(rng) chooses who books; the
+// default is anyone with equal chance.
+// behaviour: how bookings behave, so the load test can imitate a real venue. Anything left out uses DEMO_BEHAVIOUR below,
+// which draws the same random numbers as before, so the demo week is unchanged.
+//   startHour(rng, settings, { weekend })  which hour an attempt starts at (default: mostly peak hours)
+//   duration(rng)                          how many hours it lasts, 1 or more (default: usually 1, sometimes 2)
+//   exists(rng, { offset, startHour, nowHour, weekend })  false = this booking is not there (skipped, its hours stay free);
+//                                          offset is days from today (negative = past). It lets a quiet night have few bookings and
+//                                          next week be mostly empty, because people have not booked it yet.
+//   outcome { completed, noShow }          for games already played: the chance (0-1, cumulative) of completed, then no-show; the rest cancelled
+//   futureCancel                           for games still to come: the chance of staying reserved; the rest are cancelled
+//   payMix { full, partial }               for completed games: the chance (cumulative) of paid in full, then half paid; the rest never paid
+//   advancePaidAt(rng, { date, hour, nowMs })  when a deposit or prepayment was made (default: the afternoon before the game)
 // Returns [{ date, court, customer, startHour, endHour, status, slots, addOns, totalAmount, payments, notes, cancelReason }]
-export function planDemoWeek({ now = new Date(), courts, customers, addons = [], settings, daysBack = 7, daysAhead = 3, seed }) {
+export const DEMO_PER_DAY = { weekday: [1, 3], weekend: [3, 5] };
+
+export const DEMO_BEHAVIOUR = {
+  // evenings are busier, so most bookings start in peak hours
+  startHour: (rng, settings) => (rng.next() < 0.6 ? rng.int(settings.peakStartHour, settings.peakEndHour - 1) : rng.int(settings.openHour, settings.peakStartHour - 1)),
+  duration: (rng) => (rng.next() < 0.45 ? 2 : 1),
+  exists: () => true, // draws no random number
+  outcome: { completed: 0.8, noShow: 0.9 },
+  futureCancel: 0.9,
+  payMix: { full: 0.7, partial: 0.85 },
+  advancePaidAt: (rng, { date, hour }) => atManila(addDays(date, -1), hour),
+};
+
+export function planDemoWeek({
+  now = new Date(),
+  courts,
+  customers,
+  addons = [],
+  settings,
+  daysBack = 7,
+  daysAhead = 3,
+  seed,
+  perDay = DEMO_PER_DAY,
+  pickCustomer = (rng) => rng.pick(customers),
+  behaviour = {},
+}) {
   const rng = makeRng(seed);
+  const { startHour: chooseStart, duration: chooseDuration, exists, futureCancel, advancePaidAt } = { ...DEMO_BEHAVIOUR, ...behaviour };
+  const outcome = { ...DEMO_BEHAVIOUR.outcome, ...behaviour.outcome };
+  const payMix = { ...DEMO_BEHAVIOUR.payMix, ...behaviour.payMix };
   const cur = manilaNow(now);
   const today = cur.date;
   const plan = [];
@@ -60,17 +102,18 @@ export function planDemoWeek({ now = new Date(), courts, customers, addons = [],
     const weekend = [0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay());
     for (const court of activeCourts) {
       const taken = new Set();
-      const wanted = rng.int(weekend ? 3 : 1, weekend ? 5 : 3);
+      const [low, high] = weekend ? perDay.weekend : perDay.weekday;
+      const wanted = rng.int(low, high);
       for (let i = 0; i < wanted; i += 1) {
-        // evenings are busier, so most bookings start in peak hours
-        const startHour = rng.next() < 0.6 ? rng.int(settings.peakStartHour, settings.peakEndHour - 1) : rng.int(settings.openHour, settings.peakStartHour - 1);
-        const hours = rng.next() < 0.45 ? 2 : 1;
+        const startHour = chooseStart(rng, settings, { weekend });
+        const hours = chooseDuration(rng);
         const endHour = Math.min(startHour + hours, settings.closeHour);
         const range = Array.from({ length: endHour - startHour }, (_, k) => startHour + k);
         if (range.length === 0 || range.some((h) => taken.has(h))) continue;
+        if (!exists(rng, { offset, startHour, nowHour: cur.hour, weekend })) continue;
         range.forEach((h) => taken.add(h));
 
-        const customer = rng.pick(customers);
+        const customer = pickCustomer(rng);
         const slots = ratesForRange(court, settings, startHour, endHour);
         const addOns = [];
         if (addons.length > 0 && rng.next() < 0.3) {
@@ -84,9 +127,9 @@ export function planDemoWeek({ now = new Date(), courts, customers, addons = [],
         const finished = offset < 0 || (offset === 0 && endHour <= cur.hour);
         const roll = rng.next();
         let status;
-        if (finished) status = roll < 0.8 ? 'completed' : roll < 0.9 ? 'no_show' : 'cancelled';
+        if (finished) status = roll < outcome.completed ? 'completed' : roll < outcome.noShow ? 'no_show' : 'cancelled';
         else if (started) status = roll < 0.7 ? 'completed' : 'reserved'; // in progress
-        else status = roll < 0.9 ? 'reserved' : 'cancelled';
+        else status = roll < futureCancel ? 'reserved' : 'cancelled';
 
         const payments = [];
         let cancelReason;
@@ -99,27 +142,27 @@ export function planDemoWeek({ now = new Date(), courts, customers, addons = [],
         const when = rng.next();
 
         if (status === 'completed') {
-          if (when < 0.7) pay(total, method(), atManila(date, endHour, 5));
-          else if (when < 0.85) pay(round50(total / 2), method(), atManila(date, startHour, 0)); // owes the rest
+          if (when < payMix.full) pay(total, method(), atManila(date, endHour, 5));
+          else if (when < payMix.partial) pay(round50(total / 2), method(), atManila(date, startHour, 0)); // owes the rest
           // else: played and never paid (an overdue balance once the day has passed)
         } else if (status === 'no_show') {
-          if (when < 0.5) pay(round50(total / 2), method(), atManila(addDays(date, -1), 15)); // deposit kept
+          if (when < 0.5) pay(round50(total / 2), method(), advancePaidAt(rng, { date, hour: 15, nowMs })); // deposit kept
         } else if (status === 'cancelled') {
           cancelReason = rng.pick(['Customer cancelled', 'Rain', 'Double-checked schedule', 'Could not make it']);
           if (when < 0.5) {
             const deposit = round50(total / 2);
             if (when < 0.25) {
               // refunded: the payment was voided to take it out of revenue
-              const paidAt = atManila(addDays(date, -1), 14);
+              const paidAt = advancePaidAt(rng, { date, hour: 14, nowMs });
               pay(deposit, method(), paidAt, { voidedAt: new Date(Math.min(paidAt.getTime() + 3_600_000 * 20, nowMs - 30_000)), voidReason: 'Refunded to customer' });
             } else {
-              pay(deposit, method(), atManila(addDays(date, -1), 14)); // still shows as a refund due
+              pay(deposit, method(), advancePaidAt(rng, { date, hour: 14, nowMs })); // still shows as a refund due
             }
           }
         } else if (when < 0.4) {
-          pay(round50(total / 2), method(), atManila(addDays(date, -1), 16)); // deposit
+          pay(round50(total / 2), method(), advancePaidAt(rng, { date, hour: 16, nowMs })); // deposit
         } else if (when < 0.5) {
-          pay(total, method(), atManila(addDays(date, -1), 16));
+          pay(total, method(), advancePaidAt(rng, { date, hour: 16, nowMs }));
         }
 
         const dayKey = date.replaceAll('-', '');
