@@ -36,8 +36,13 @@ export function makeRng(seed = 20261216) {
   return { next, int: (lo, hi) => lo + Math.floor(next() * (hi - lo + 1)), pick: (list) => list[Math.floor(next() * list.length)] };
 }
 
-// "2026-12-15" + hour -> the instant that hour starts in Manila (UTC+8, no daylight saving)
-const atManila = (date, hour, minute = 0) => new Date(`${date}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00+08:00`);
+// "2026-12-15" + hour -> the instant that hour starts in Manila (UTC+8, no daylight saving).
+// An hour of 24 or more rolls over to the next day ("2026-12-15", 24, 5 is Dec 16, 00:05), because a venue that closes at
+// midnight has endHour 24 and "T24:05:00" is not a valid time.
+const atManila = (date, hour, minute = 0) => {
+  const day = addDays(date, Math.floor(hour / 24));
+  return new Date(`${day}T${String(hour % 24).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00+08:00`);
+};
 const round50 = (n) => Math.max(50, Math.round(n / 50) * 50);
 
 // courts: active courts (with rates). settings: openHour, closeHour, peak hours. addons: [{ _id, name, unitPrice }].

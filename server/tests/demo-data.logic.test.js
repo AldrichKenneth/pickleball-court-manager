@@ -101,6 +101,22 @@ describe('planDemoWeek', () => {
     const p = planDemoWeek({ now: NOW, courts, customers, addons: [], settings });
     expect(p.every((r) => r.addOns.length === 0)).toBe(true);
   });
+  it('builds valid payment times when the venue closes at midnight (endHour 24)', () => {
+    const allDay = { openHour: 0, closeHour: 24, peakStartHour: 17, peakEndHour: 24 };
+    let sawMidnightBooking = false;
+    for (const seed of [undefined, 1, 2, 3, 42, 999]) {
+      const p = planDemoWeek({ now: NOW, courts, customers, addons, settings: allDay, seed });
+      for (const r of p) {
+        if (r.endHour === 24) sawMidnightBooking = true;
+        for (const x of r.payments) {
+          expect(Number.isNaN(x.paidAt.getTime()), `${r.reservationCode} paidAt, seed ${seed}`).toBe(false);
+          expect(x.paidAt.getTime()).toBeLessThanOrEqual(NOW.getTime());
+          if (x.voidedAt) expect(Number.isNaN(x.voidedAt.getTime())).toBe(false);
+        }
+      }
+    }
+    expect(sawMidnightBooking).toBe(true);
+  });
   it('rolls over month ends', () => {
     const p = planDemoWeek({ now: new Date('2026-12-31T05:00:00Z'), courts, customers, addons, settings });
     expect(p.some((r) => r.date.startsWith('2027-01'))).toBe(true);

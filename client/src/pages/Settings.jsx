@@ -160,7 +160,7 @@ export default function Settings() {
         )}
 
         {serverError && (
-          <p role="alert" className="rounded-xl bg-[#fde8e6] px-4 py-3 text-sm font-medium text-[#8a1f19]">
+          <p role="alert" className="whitespace-pre-line break-words rounded-xl bg-[#fde8e6] px-4 py-3 text-sm font-medium text-[#8a1f19]" data-testid="settings-error">
             {serverError}
           </p>
         )}

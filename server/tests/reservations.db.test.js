@@ -299,3 +299,27 @@ describe('Walk-in', () => {
     }
   });
 });
+
+// Two payments at the same instant must not both pass the balance check. versionKey is off, so the service guards it
+// with a conditional update: one payment wins, the other gets a 409 and amountPaid counts exactly what was recorded.
+describe('payments racing each other', () => {
+  it('records exactly one of two simultaneous payments that together exceed the balance', async () => {
+    const { addPayment } = await import('../src/services/reservationService.js');
+    const created = await book({ ...base(), startHour: 8, endHour: 9 }); // 300
+    expect(created.status).toBe(201);
+    const id = created.body._id;
+    const user = await Models.User.findOne({ username: 'admin' });
+
+    const pay = () => addPayment({ id, input: { amount: 200, method: 'cash', referenceNo: '' }, user });
+    const results = await Promise.allSettled([pay(), pay()]);
+
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const lost = results.find((r) => r.status === 'rejected');
+    expect([400, 409]).toContain(lost.reason.status); // 409 from the guard, or 400 if it read after the winner finished
+
+    const stored = await Models.Reservation.findById(id).lean();
+    expect(stored.payments).toHaveLength(1);
+    expect(stored.amountPaid).toBe(200);
+    expect(stored.paymentStatus).toBe('partial');
+  });
+});

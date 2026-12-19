@@ -10,9 +10,16 @@ const env = {
 
 env.isProd = env.nodeEnv === 'production';
 
+const HOW_TO_MAKE_A_SECRET = `Generate one with:\n  node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"\nthen put it in server/.env as JWT_SECRET=...`;
+
+// Refuses to start with a missing, short or copy-pasted example secret: anyone who knows the example value
+// (it is public in .env.example) could forge a login cookie.
 export function assertEnv() {
   if (!env.jwtSecret || env.jwtSecret.length < 16) {
-    throw new Error('JWT_SECRET is missing or too short. Copy .env.example to .env and set it.');
+    throw new Error(`JWT_SECRET is missing or too short. Copy .env.example to .env and set it. ${HOW_TO_MAKE_A_SECRET}`);
+  }
+  if (env.jwtSecret.toLowerCase().startsWith('change-me')) {
+    throw new Error(`JWT_SECRET is still the example value from .env.example, which is public. ${HOW_TO_MAKE_A_SECRET}`);
   }
 }
 

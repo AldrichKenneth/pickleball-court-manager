@@ -37,6 +37,9 @@ export default function Dashboard() {
 
   const s = summary.data;
   const nowHour = day.data?.now.hour ?? clock.hour;
+  // The server's hour is refreshed every 60s but the device's minute is live. Right after a new hour the two disagree,
+  // so the minute only counts while the device is still in the server's hour (the same guard as the Schedule).
+  const nowMinute = clock.hour === nowHour ? clock.minute : 0;
   const courtsInPlay = day.data ? day.data.courts.filter((c) => c.hours.some((h) => h.hour === nowHour && h.reservation?.status === 'reserved' && h.state === 'booked')).length : 0;
   const change = month.data && lastMonth.data ? pctChange(sum(month.data.series), lastMonth.data.total) : null;
   const previousLabel = rangeLabel(prev.from, prev.to);
@@ -46,7 +49,7 @@ export default function Dashboard() {
   const updated = summary.dataUpdatedAt ? clock12(summary.dataUpdatedAt) : null;
   const refresh = () => Promise.all([summary.refetch(), day.refetch(), util.refetch(), month.refetch()]);
 
-  const attention = <NeedsAttention s={s} today={today} nowHour={nowHour} nowMinute={clock.minute} />;
+  const attention = <NeedsAttention s={s} today={today} nowHour={nowHour} nowMinute={nowMinute} />;
   const upNext = <UpNext s={s} settings={venue} nowHour={nowHour} />;
 
   return (
@@ -84,7 +87,7 @@ export default function Dashboard() {
             <MonthCard s={s} daily={month.data?.series} change={change} previousLabel={previousLabel} />
             <UnpaidCard s={s} />
           </div>
-          <TodayOnCourt query={day} nowMinute={clock.minute} />
+          <TodayOnCourt query={day} nowMinute={nowMinute} />
           {upNext}
           <RevenuePanel today={today} pendingToday={pendingToday} />
           {!hasAttention && attention}
@@ -97,7 +100,7 @@ export default function Dashboard() {
             <MonthCard s={s} daily={month.data?.series} change={change} previousLabel={previousLabel} />
             <UnpaidCard s={s} />
           </div>
-          <TodayOnCourt query={day} nowMinute={clock.minute} />
+          <TodayOnCourt query={day} nowMinute={nowMinute} />
           <div className="grid gap-4 sm:gap-5 md:grid-cols-2 xl:grid-cols-3">
             <RevenuePanel today={today} pendingToday={pendingToday} className="md:col-span-2 xl:col-span-1" />
             {attention}

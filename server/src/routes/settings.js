@@ -3,6 +3,7 @@ import { z } from 'zod';
 import Setting from '../models/Setting.js';
 import { validate } from '../middleware/validate.js';
 import { adminOnly } from '../middleware/auth.js';
+import { assertHoursChangeAllowed } from '../services/settingsService.js';
 
 const router = Router(); // mounted behind requireAuth
 
@@ -29,6 +30,8 @@ router.get('/', async (_req, res) => {
 });
 
 router.put('/', adminOnly, validate({ body: settingsBody }), async (req, res) => {
+  // Shortening the day must not strand bookings outside the new hours (409 names them).
+  await assertHoursChangeAllowed(req.valid.body);
   const settings = await Setting.findOneAndUpdate({ key: 'main' }, req.valid.body, {
     upsert: true,
     returnDocument: 'after',

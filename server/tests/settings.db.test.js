@@ -79,3 +79,56 @@ describe('business details', () => {
     expect((await staff.get('/api/settings')).body.venueAddress).toBe(full.venueAddress);
   });
 });
+
+describe('changing the opening hours', () => {
+  let court;
+  let customer;
+  let booking;
+  const day = '2099-01-05'; // far in the future, so the test never depends on today's date
+
+  beforeAll(async () => {
+    const Court = (await import('../src/models/Court.js')).default;
+    const Customer = (await import('../src/models/Customer.js')).default;
+    const Reservation = (await import('../src/models/Reservation.js')).default;
+    const Slot = (await import('../src/models/Slot.js')).default;
+    court = await Court.create({ name: 'Court 1', type: 'outdoor', offPeakRate: 300, peakRate: 400 });
+    customer = await Customer.create({ fullName: 'Maria Santos', contactNumber: '0917' });
+    booking = await Reservation.create({
+      reservationCode: 'PB-20990105-001',
+      customer: customer._id,
+      court: court._id,
+      date: day,
+      startHour: 6,
+      endHour: 8,
+      hours: 2,
+      totalAmount: 600,
+    });
+    await Slot.create([6, 7].map((hour) => ({ reservation: booking._id, court: court._id, date: day, hour, rate: 300 })));
+    expect((await boss.put('/api/settings').send(full)).status).toBe(200); // 6 AM to 10 PM
+  });
+
+  it('refuses a later opening time while a reserved booking would fall outside, and names it', async () => {
+    const res = await boss.put('/api/settings').send({ ...full, openHour: 8 });
+    expect(res.status).toBe(409);
+    expect(res.body.message).toContain('PB-20990105-001');
+    expect(res.body.message).toContain('Maria Santos');
+    expect(res.body.message).toContain('6 AM to 8 AM');
+    expect((await staff.get('/api/settings')).body.openHour).toBe(6); // nothing was saved
+  });
+
+  it('still lets peak hours change, and hours that keep the booking inside', async () => {
+    expect((await boss.put('/api/settings').send({ ...full, peakStartHour: 18 })).status).toBe(200);
+    expect((await boss.put('/api/settings').send({ ...full, peakStartHour: 18, openHour: 5, closeHour: 23 })).status).toBe(200);
+    expect((await boss.put('/api/settings').send(full)).status).toBe(200);
+  });
+
+  it('does not count a cancelled booking', async () => {
+    const Reservation = (await import('../src/models/Reservation.js')).default;
+    const Slot = (await import('../src/models/Slot.js')).default;
+    await Reservation.updateOne({ _id: booking._id }, { status: 'cancelled' });
+    await Slot.updateMany({ reservation: booking._id }, { isActive: false });
+    const res = await boss.put('/api/settings').send({ ...full, openHour: 8 });
+    expect(res.status).toBe(200);
+    expect(res.body.openHour).toBe(8);
+  });
+});

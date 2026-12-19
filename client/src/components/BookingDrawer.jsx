@@ -6,6 +6,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { get, post } from '@/api/client';
 import SidePanel from '@/components/SidePanel';
 import { Button, Field, Modal, hourLabel, inputClass, peso } from '@/components/ui';
+import { RESERVATION_KEYS } from '@/components/reservationBits';
 import { CustomerForm } from '@/pages/Customers';
 
 function CustomerPicker({ customer, onChange }) {
@@ -161,8 +162,9 @@ export default function BookingDrawer({ initial, courts, today, onClose, onBooke
         notes: notes.trim(),
       }),
     onSuccess: (reservation) => {
-      qc.invalidateQueries({ queryKey: ['schedule'] });
-      qc.invalidateQueries({ queryKey: ['availability'] });
+      // The same screens ReservationView reloads after an action: the new booking (and any deposit with it) changes the
+      // schedule, free hours, lists, Unpaid badge, dashboard numbers and reports.
+      RESERVATION_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       onBooked(reservation);
     },
     onError: (err) => {

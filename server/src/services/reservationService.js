@@ -104,18 +104,36 @@ export async function getReservationDetails(id) {
   return { ...withDerived(reservation), slots };
 }
 
+const RACED = 'This reservation was just changed by someone else. Reload and try again.';
+
+// A change that recomputes the stored money (amountPaid, paymentStatus) is only safe if nothing money-related moved
+// since it was read. This filter pins the state the new numbers were worked out from: if two payments arrive at the same
+// moment, or a void lands between a read and a write, exactly one update matches and the other gets a 409 instead of
+// silently overwriting it. (The collection has no version key, so the values themselves are the guard.)
+const moneyState = (reservation) => ({
+  amountPaid: reservation.amountPaid,
+  totalAmount: reservation.totalAmount,
+  payments: { $size: reservation.payments.length },
+});
+
 export async function addPayment({ id, input, user, nowDate = new Date() }) {
   const reservation = await loadOrThrow(id);
   assertCanAddPayment({ reservation, amount: input.amount });
-  reservation.payments.push({
+  const payment = {
     amount: input.amount,
     method: input.method,
     referenceNo: input.referenceNo,
     paidAt: nowDate,
     receivedBy: user._id,
-  });
-  Object.assign(reservation, summarizeMoney({ slotTotal: await slotTotalFor(id), addOns: reservation.addOns, payments: reservation.payments }));
-  await reservation.save();
+  };
+  const money = summarizeMoney({ slotTotal: await slotTotalFor(id), addOns: reservation.addOns, payments: [...reservation.payments, payment] });
+  // One atomic step: add the payment and set the new totals only if the money is still what we checked the balance against.
+  const won = await Reservation.findOneAndUpdate(
+    { _id: id, status: { $ne: 'cancelled' }, ...moneyState(reservation) },
+    { $push: { payments: payment }, $set: money },
+    { returnDocument: 'after' },
+  );
+  if (!won) throw conflict(RACED);
   return getReservationDetails(id);
 }
 
@@ -124,11 +142,21 @@ export async function voidPayment({ id, paymentId, reason, user, nowDate = new D
   const payment = reservation.payments.id(paymentId);
   if (!payment) throw notFound('Payment not found.');
   if (payment.voidedAt) throw conflict('That payment was already voided.');
-  payment.voidedAt = nowDate;
-  payment.voidedBy = user._id;
-  payment.voidReason = reason;
-  Object.assign(reservation, summarizeMoney({ slotTotal: await slotTotalFor(id), addOns: reservation.addOns, payments: reservation.payments }));
-  await reservation.save();
+  const after = reservation.payments.map((p) => (p._id.equals(payment._id) ? { amount: p.amount, voidedAt: nowDate } : p));
+  const money = summarizeMoney({ slotTotal: await slotTotalFor(id), addOns: reservation.addOns, payments: after });
+  const won = await Reservation.findOneAndUpdate(
+    { _id: id, ...moneyState(reservation) },
+    {
+      $set: {
+        ...money,
+        'payments.$[p].voidedAt': nowDate,
+        'payments.$[p].voidedBy': user._id,
+        'payments.$[p].voidReason': reason,
+      },
+    },
+    { returnDocument: 'after', arrayFilters: [{ 'p._id': payment._id }] },
+  );
+  if (!won) throw conflict(RACED);
   return getReservationDetails(id);
 }
 
@@ -143,7 +171,7 @@ export async function cancelReservation({ id, reason, nowDate = new Date() }) {
     { status: 'cancelled', cancelledAt: nowDate, cancelReason: reason },
     { returnDocument: 'after' },
   );
-  if (!won) throw conflict('This reservation was just changed by someone else. Reload and try again.');
+  if (!won) throw conflict(RACED);
   await releaseSlots(id);
   return getReservationDetails(id);
 }
@@ -189,7 +217,7 @@ export async function changeStatus({ id, status, nowDate = new Date() }) {
   const reservation = await loadOrThrow(id);
   assertCanChangeStatus({ reservation, to: status, nowDate });
   const won = await Reservation.findOneAndUpdate({ _id: id, status: reservation.status }, { status }, { returnDocument: 'after' });
-  if (!won) throw conflict('This reservation was just changed by someone else. Reload and try again.');
+  if (!won) throw conflict(RACED);
   return getReservationDetails(id);
 }
 
