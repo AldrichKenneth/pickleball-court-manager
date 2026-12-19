@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
+import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { CSS } from '@dnd-kit/utilities';
 import { useAuth } from '@/context/AuthContext';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -190,6 +190,10 @@ function CourtRow({ court, index, count, canOrder, onMove, onEdit, onDelete }) {
   );
 }
 
+// Up and down only, never past the first or last row; the page scrolls only up and down while dragging.
+const DRAG_LIMITS = [restrictToVerticalAxis, restrictToParentElement];
+const AUTO_SCROLL = { threshold: { x: 0, y: 0.2 } };
+
 export default function Courts() {
   const qc = useQueryClient();
   const toast = useToast();
@@ -260,7 +264,15 @@ export default function Courts() {
           {canOrder && courts.length > 1 && (
             <Intro>Drag a court by its handle, or use the arrows, to set its order on the schedule and in reports.</Intro>
           )}
-          <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={onDragEnd}>
+          {/* The dragged row stays inside the list, so holding it at the screen edge scrolls only to the end
+              of the page instead of pushing the page longer and longer. */}
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            modifiers={DRAG_LIMITS}
+            autoScroll={AUTO_SCROLL}
+            onDragEnd={onDragEnd}
+          >
             <SortableContext items={ids} strategy={verticalListSortingStrategy}>
               <ul className="space-y-3">
                 {courts.map((c, i) => (
