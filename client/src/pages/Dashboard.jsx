@@ -1,5 +1,6 @@
 // Dashboard: today at a glance. A greeting, four numbers, every court's day, what needs attention, what is next
 // and the revenue trend. Phones get a dark summary card and the lists first; desktops get a row of cards.
+import { Suspense } from 'react';
 import { useNavigate } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { get } from '@/api/client';
@@ -11,9 +12,19 @@ import { BookingsCard, CollectedCard, MonthCard, PhoneHero, UnpaidCard } from '@
 import TodayOnCourt from '@/components/dashboard/TodayOnCourt';
 import TodayLine from '@/components/TodayLine';
 import { NeedsAttention, UpNext } from '@/components/dashboard/Lists';
-import RevenuePanel from '@/components/dashboard/RevenuePanel';
+import { Skeleton } from '@/components/dashboard/bits';
+import { lazyPage } from '@/lib/lazyPage';
 import { manilaToday } from '@/lib/dates';
 import { firstName, greeting, pctChange, previousMonthRange, rangeLabel, sum } from '@/lib/dashboard';
+
+// The revenue chart brings the charting library with it (the biggest part of the app), so it loads after the rest of
+// the dashboard has appeared. Its placeholder keeps the same place in the layout, so nothing jumps when it arrives.
+const RevenuePanel = lazyPage(() => import('@/components/dashboard/RevenuePanel'));
+const RevenueSlot = ({ className, ...props }) => (
+  <Suspense fallback={<Skeleton className={`h-72 ${className ?? ''}`} />}>
+    <RevenuePanel className={className} {...props} />
+  </Suspense>
+);
 
 const clock12 = (ms) => new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' }).format(new Date(ms));
 
@@ -89,7 +100,7 @@ export default function Dashboard() {
           </div>
           <TodayOnCourt query={day} nowMinute={nowMinute} />
           {upNext}
-          <RevenuePanel today={today} pendingToday={pendingToday} />
+          <RevenueSlot today={today} pendingToday={pendingToday} />
           {!hasAttention && attention}
         </>
       ) : (
@@ -102,7 +113,7 @@ export default function Dashboard() {
           </div>
           <TodayOnCourt query={day} nowMinute={nowMinute} />
           <div className="grid gap-4 sm:gap-5 md:grid-cols-2 xl:grid-cols-3">
-            <RevenuePanel today={today} pendingToday={pendingToday} className="md:col-span-2 xl:col-span-1" />
+            <RevenueSlot today={today} pendingToday={pendingToday} className="md:col-span-2 xl:col-span-1" />
             {attention}
             {upNext}
           </div>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '@/context/AuthContext';
@@ -110,7 +110,10 @@ export default function Layout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar title={title} onSearch={() => setSearching(true)} />
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] outline-none md:p-6 xl:p-8">
-          <Outlet />
+          {/* The sidebar and tab bar stay put while the next page's file loads. */}
+          <Suspense fallback={<Loading rows={4} />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
       <TabBar onOpenMore={() => setMoreOpen(true)} moreRef={moreRef} moreOpen={moreOpen} />
