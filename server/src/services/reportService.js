@@ -83,11 +83,16 @@ const dayExpr = { $dateToString: { format: '%Y-%m-%d', date: '$payments.paidAt',
 // Collected money per bucket, plus totals by payment method.
 export async function revenueReport({ from, to, groupBy = 'day' }) {
   assertRange({ from, to, groupBy });
+  const paidInRange = { $gte: startOfDayManila(from), $lt: startOfDayManila(addDays(to, 1)) };
   const match = {
     'payments.voidedAt': { $exists: false },
-    'payments.paidAt': { $gte: startOfDayManila(from), $lt: startOfDayManila(addDays(to, 1)) },
+    'payments.paidAt': paidInRange,
   };
   const rows = await Reservation.aggregate([
+    // First narrow to reservations that have at least one payment in the range (uses the payments.paidAt index), so
+    // only those get unwound. The second $match is still needed: it drops the out-of-range and voided payments
+    // of the reservations that did match. The numbers are the same as unwinding everything first, just much less work.
+    { $match: { 'payments.paidAt': paidInRange } },
     { $unwind: '$payments' },
     { $match: match },
     { $group: { _id: { day: dayExpr, method: '$payments.method' }, total: { $sum: '$payments.amount' }, count: { $sum: 1 } } },

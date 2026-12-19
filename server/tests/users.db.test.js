@@ -123,3 +123,36 @@ describe('deactivating', () => {
     expect((await login('ana.cruz', 'selfchosen789')).res.status).toBe(200);
   });
 });
+
+describe('sessions after a password change', () => {
+  it('changing your own password signs out your other devices but not this one, and the version is stored', async () => {
+    const phone = (await login('ana.cruz', 'selfchosen789')).agent;
+    const laptop = (await login('ana.cruz', 'selfchosen789')).agent;
+    expect((await phone.get('/api/auth/me')).status).toBe(200);
+    const before = (await User.findOne({ username: 'ana.cruz' })).tokenVersion ?? 0;
+
+    expect((await laptop.patch('/api/auth/password').send({ currentPassword: 'selfchosen789', newPassword: 'changedagain012' })).status).toBe(200);
+
+    expect((await User.findOne({ username: 'ana.cruz' })).tokenVersion).toBe(before + 1);
+    expect((await phone.get('/api/auth/me')).status).toBe(401);
+    expect((await laptop.get('/api/auth/me')).status).toBe(200);
+  });
+  it('an admin reset signs the person out everywhere', async () => {
+    const ana = await User.findOne({ username: 'ana.cruz' });
+    const { agent } = await login('ana.cruz', 'changedagain012');
+    expect((await agent.get('/api/auth/me')).status).toBe(200);
+    expect((await boss.post(`/api/users/${ana._id}/password`).send({ password: 'resetbyadmin345' })).status).toBe(200);
+    expect((await agent.get('/api/auth/me')).status).toBe(401);
+    expect((await boss.get('/api/auth/me')).status).toBe(200);
+    expect((await login('ana.cruz', 'resetbyadmin345')).res.status).toBe(200);
+  });
+  it('the version number is never sent to the browser', async () => {
+    const list = await boss.get('/api/users');
+    expect(JSON.stringify(list.body)).not.toMatch(/tokenVersion/);
+    expect(JSON.stringify((await boss.get('/api/auth/me')).body)).not.toMatch(/tokenVersion/);
+  });
+  it('a password over 72 bytes is refused, so nothing is silently cut off', async () => {
+    const ana = await User.findOne({ username: 'ana.cruz' });
+    expect((await boss.post(`/api/users/${ana._id}/password`).send({ password: '😀'.repeat(24) })).status).toBe(400);
+  });
+});

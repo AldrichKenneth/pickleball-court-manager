@@ -3,7 +3,7 @@ import { z } from 'zod';
 import Customer from '../models/Customer.js';
 import Reservation from '../models/Reservation.js';
 import { validate } from '../middleware/validate.js';
-import { idParams, pageQuery } from '../lib/schemas.js';
+import { idParams, pageQuery, text } from '../lib/schemas.js';
 import { notFound } from '../lib/errors.js';
 import { getWalkInGuest } from '../services/customerService.js';
 import { withDerived } from '../services/reservationService.js';
@@ -12,14 +12,14 @@ const router = Router(); // mounted behind requireAuth
 
 export const NOTES_MAX = 120; // short on purpose: the notes show in the customers list
 
-const customerBody = z.object({
-  fullName: z.string().trim().min(1, 'Enter a name.'),
-  contactNumber: z.string().trim().min(1, 'Enter a contact number.'),
-  email: z.union([z.literal(''), z.email('Enter a valid email.')]).default(''),
+export const customerBody = z.object({
+  fullName: text(80, 'the name').min(1, 'Enter a name.'),
+  contactNumber: text(40, 'the contact number').min(1, 'Enter a contact number.'),
+  email: z.union([z.literal(''), z.email('Enter a valid email.').max(254, 'Keep the email to 254 characters or fewer.')]).default(''),
   notes: z.string().trim().max(NOTES_MAX, `Notes can be up to ${NOTES_MAX} characters.`).default(''),
 });
 const listQuery = z.object({
-  search: z.string().trim().optional(),
+  search: text(80, 'the search').optional(),
   includeInactive: z.enum(['true', 'false']).default('false'),
   ...pageQuery,
 });

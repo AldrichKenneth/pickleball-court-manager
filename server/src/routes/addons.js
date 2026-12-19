@@ -3,13 +3,13 @@ import { z } from 'zod';
 import AddonItem from '../models/AddonItem.js';
 import { validate } from '../middleware/validate.js';
 import { adminOnly } from '../middleware/auth.js';
-import { idParams, pesos } from '../lib/schemas.js';
+import { idParams, pesos, text } from '../lib/schemas.js';
 import { notFound } from '../lib/errors.js';
 
 const router = Router(); // mounted behind requireAuth
 
-const addonBody = z.object({
-  name: z.string().trim().min(1, 'Enter a name.'),
+export const addonBody = z.object({
+  name: text(60, 'the name').min(1, 'Enter a name.'),
   unitPrice: pesos,
   isActive: z.boolean().default(true),
 });

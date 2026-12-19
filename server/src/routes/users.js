@@ -4,25 +4,27 @@ import { z } from 'zod';
 import User from '../models/User.js';
 import { validate } from '../middleware/validate.js';
 import { idParams } from '../lib/schemas.js';
+import { newPassword as password } from '../lib/passwordRules.js';
 import { notFound, badRequest } from '../lib/errors.js';
 
 const router = Router(); // mounted behind requireAuth + adminOnly
 
-const password = z.string().min(8, 'Use at least 8 characters.').max(72, 'Use at most 72 characters.'); // bcrypt only reads 72 bytes
+const name = z.string().trim().min(1, 'Enter a name.').max(80, 'Keep the name under 80 characters.');
 const createBody = z.strictObject({
-  name: z.string().trim().min(1, 'Enter a name.'),
+  name,
   username: z
     .string()
     .trim()
     .toLowerCase()
     .min(3, 'At least 3 characters.')
+    .max(30, 'Keep the username under 30 characters.')
     .regex(/^[a-z0-9._-]+$/, 'Use letters, numbers, dots, dashes or underscores only.'),
   password,
   role: z.enum(['admin', 'staff']).default('staff'),
 });
 const updateBody = z
   .strictObject({
-    name: z.string().trim().min(1, 'Enter a name.').optional(),
+    name: name.optional(),
     role: z.enum(['admin', 'staff']).optional(),
   })
   .refine((b) => Object.keys(b).length > 0, 'Send a name or a role to change.');
@@ -56,6 +58,7 @@ router.post('/:id/password', validate({ params: idParams, body: passwordBody }),
   const user = await User.findById(req.valid.params.id);
   if (!user) throw notFound('User not found.');
   user.passwordHash = await bcrypt.hash(req.valid.body.password, 12);
+  user.tokenVersion = (user.tokenVersion ?? 0) + 1; // signs them out everywhere: they log in again with the new password
   await user.save();
   res.json({ message: `Password changed for ${user.name}.` });
 });

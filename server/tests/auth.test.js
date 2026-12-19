@@ -7,8 +7,8 @@ process.env.JWT_SECRET = 'test-secret-test-secret-test-secret';
 
 const hash = bcrypt.hashSync('Secret123!', 4);
 const users = {
-  admin1: { _id: 'a'.repeat(24), username: 'boss', role: 'admin', isActive: true, passwordHash: hash, toJSON() { return { _id: this._id, username: this.username, role: this.role }; } },
-  staff1: { _id: 'b'.repeat(24), username: 'clerk', role: 'staff', isActive: true, passwordHash: hash, toJSON() { return { _id: this._id, username: this.username, role: this.role }; } },
+  admin1: { _id: 'a'.repeat(24), username: 'boss', role: 'admin', isActive: true, passwordHash: hash, tokenVersion: 0, async save() {}, toJSON() { return { _id: this._id, username: this.username, role: this.role }; } },
+  staff1: { _id: 'b'.repeat(24), username: 'clerk', role: 'staff', isActive: true, passwordHash: hash, tokenVersion: 0, async save() {}, toJSON() { return { _id: this._id, username: this.username, role: this.role }; } },
 };
 
 vi.mock('../src/models/User.js', () => ({

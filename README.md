@@ -28,7 +28,8 @@ MERN stack: MongoDB (local), Express 5, React 19 (Vite), Node.js. Plain JavaScri
 | Phone and tablet | Sidebar becomes a menu button below 1280px wide (the menu footer stays visible). The schedule keeps the real time-by-court grid on every screen, with the time column and court names pinned and a row of court chips to jump to any court (built for 10+ courts). Lists become cards on phones, forms open as bottom sheets, touch targets are at least 44px |
 | CSV export (admin) | Reservations (with the current filters) and every report tab have an Export CSV button. Opens correctly in Excel (UTF-8, peso and Filipino names), and cells that start with = + - @ are neutralized so a customer name cannot run as a formula |
 | Feedback | Toast messages for results, plain-English field errors, loading placeholders, "Try again" when a page fails to load |
-| Still placeholders (stretch) | `POST` to `/reservations/:id/reschedule` and `/receipt` return 501. Planned: printable receipt, reschedule |
+| Receipt | **Print receipt** on a reservation opens a printable A4 acknowledgement receipt in a new tab (page `/reservations/:id/receipt`, business details from Settings, not an official BIR receipt). It reads the normal reservation API, so it has no route of its own on the server |
+| Not built | Reschedule. To change the court, date or hours, cancel and rebook (the hours are freed at once) |
 
 The full plan (schema, API list, screens) is in `Pickleball_Court_Manager_Project_Plan.docx`.
 The API collection for Bruno, Insomnia, Thunder Client or Postman is in `docs/` (see section 5).
@@ -92,7 +93,7 @@ problems and the login cookie works.
 server/
   src/
     models/       the 7 Mongoose collections
-    routes/       one file per resource (planned.js = placeholders for later days)
+    routes/       one file per resource
     services/     business rules shared by routes (slotService.js now; bookingService, paymentService later)
     middleware/   auth (cookie or Bearer), role guard, Zod validation, error handler
     lib/          dates (Manila time), pricing, error helpers, shared Zod schemas
@@ -118,7 +119,7 @@ client/
 - **Errors always look like** `{ "message": "...", "errors": [{ "path": "...", "message": "..." }] }`.
 - **Validation** lives in Zod schemas at the top of each route file, applied with `validate({ body, query, params })`.
   Express 5 makes `req.query` read-only, so read parsed values from `req.valid.body`, `req.valid.query`, `req.valid.params`.
-- **Business rules go in `services/`**, not in route handlers, so create, reschedule and schedule share them.
+- **Business rules go in `services/`**, not in route handlers, so create and schedule share them.
 - **Express 5**: async handlers can simply `throw`; no try/catch or wrapper needed. Use the helpers in `lib/errors.js`.
 - **Booking order**: generate the reservation `_id` first (`newId()`), call `reserveSlots(...)`, then create the
   reservation document with that same `_id`. If creating the reservation fails, call `discardSlots(id)` (it deletes

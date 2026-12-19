@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../middleware/validate.js';
 import { adminOnly } from '../middleware/auth.js';
-import { idParams, objectId, pageQuery, pesos } from '../lib/schemas.js';
+import { idParams, objectId, pageQuery, pesos, text } from '../lib/schemas.js';
 import { createReservation } from '../services/bookingService.js';
 import {
   addPayment,
@@ -19,7 +19,6 @@ import {
 import { csvFilename, sendCsv, toCsv } from '../lib/csv.js';
 import { reservationColumns } from '../lib/exportRows.js';
 import { manilaNow } from '../lib/dates.js';
-import { planned } from './planned.js';
 import { realDate } from './schedule.js';
 
 const router = Router(); // mounted behind requireAuth
@@ -27,10 +26,13 @@ const router = Router(); // mounted behind requireAuth
 const hour = (min, max) =>
   z.number({ error: 'Enter an hour.' }).int('Use a whole hour.').min(min, `Use ${min} to ${max}.`).max(max, `Use ${min} to ${max}.`);
 
-const paymentBody = z.strictObject({
+export const BOOKING_NOTES_MAX = 300; // booking notes
+export const REASON_MAX = 200; // cancel, void and delete reasons
+
+export const paymentBody = z.strictObject({
   amount: pesos.min(1, 'A payment must be at least ₱1.'),
   method: z.enum(['cash', 'gcash', 'other']).default('cash'),
-  referenceNo: z.string().trim().default(''),
+  referenceNo: text(60, 'the reference number').default(''),
 });
 
 const addOnLines = z
@@ -43,7 +45,7 @@ const addOnLines = z
   .max(20);
 
 // strictObject: unknown fields are rejected instead of silently ignored.
-const createBody = z
+export const createBody = z
   .strictObject({
     customer: objectId,
     court: objectId,
@@ -52,12 +54,12 @@ const createBody = z
     endHour: hour(1, 24),
     payment: paymentBody.optional(),
     addOns: addOnLines.default([]),
-    notes: z.string().trim().default(''),
+    notes: text(BOOKING_NOTES_MAX, 'the notes').default(''),
   })
   .refine((b) => b.endHour > b.startHour, { path: ['endHour'], message: 'End hour must be after the start hour.' });
 
-const updateBody = z
-  .strictObject({ notes: z.string().trim().optional(), addOns: addOnLines.optional() })
+export const updateBody = z
+  .strictObject({ notes: text(BOOKING_NOTES_MAX, 'the notes').optional(), addOns: addOnLines.optional() })
   .refine((b) => b.notes !== undefined || b.addOns !== undefined, { message: 'Send notes, add-ons, or both.' });
 
 const listQuery = z.object({
@@ -76,6 +78,9 @@ const listQuery = z.object({
 // The export takes the same filters as the list, minus paging.
 const { page: _page, limit: _limit, ...exportFilters } = listQuery.shape;
 const exportQuery = z.object(exportFilters);
+
+// Why a booking was cancelled, a payment voided or a booking deleted. Optional.
+export const reasonBody = z.strictObject({ reason: text(REASON_MAX, 'the reason').default('') }).prefault({});
 
 const paymentParams = z.object({ id: objectId, paymentId: objectId });
 
@@ -110,7 +115,7 @@ router.put('/:id', validate({ params: idParams, body: updateBody }), async (req,
 
 router.patch(
   '/:id/cancel',
-  validate({ params: idParams, body: z.strictObject({ reason: z.string().trim().default('') }).prefault({}) }),
+  validate({ params: idParams, body: reasonBody }),
   async (req, res) => {
     res.json(await cancelReservation({ id: req.valid.params.id, reason: req.valid.body.reason }));
   },
@@ -133,7 +138,7 @@ router.post('/:id/payments', validate({ params: idParams, body: paymentBody }), 
 router.delete(
   '/:id/payments/:paymentId',
   adminOnly,
-  validate({ params: paymentParams, body: z.strictObject({ reason: z.string().trim().default('') }).prefault({}) }),
+  validate({ params: paymentParams, body: reasonBody }),
   async (req, res) => {
     const { id, paymentId } = req.valid.params;
     res.json(await voidPayment({ id, paymentId, reason: req.valid.body.reason, user: req.user }));
@@ -144,13 +149,10 @@ router.delete(
 router.delete(
   '/:id',
   adminOnly,
-  validate({ params: idParams, body: z.strictObject({ reason: z.string().trim().max(200).default('') }).prefault({}) }),
+  validate({ params: idParams, body: reasonBody }),
   async (req, res) => {
     res.json(await deleteReservation({ id: req.valid.params.id, reason: req.valid.body.reason, user: req.user }));
   },
 );
-
-// Stretch items from the plan.
-router.use(planned(5, 'reschedule and receipt (stretch)'));
 
 export default router;

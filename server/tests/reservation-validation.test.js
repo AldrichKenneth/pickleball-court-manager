@@ -107,9 +107,9 @@ describe('read endpoints validation', () => {
   it('reservation details reject a bad id', async () => {
     expect((await agent.get('/api/reservations/nope')).status).toBe(400);
   });
-  it('unbuilt (stretch) reservation routes still answer 501 with the standard shape', async () => {
+  it('an unknown reservation route is a normal 404 with the standard shape', async () => {
     const res = await agent.patch(`/api/reservations/${id}/reschedule`).send({});
-    expect(res.status).toBe(501);
+    expect(res.status).toBe(404);
     expect(res.body).toHaveProperty('errors');
   });
   it('requires login', async () => {

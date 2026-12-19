@@ -6,7 +6,7 @@ import User from '../models/User.js';
 export const COOKIE_NAME = 'pb_token';
 
 export function signToken(user) {
-  return jwt.sign({ sub: String(user._id), role: user.role }, env.jwtSecret, {
+  return jwt.sign({ sub: String(user._id), role: user.role, tv: user.tokenVersion ?? 0 }, env.jwtSecret, {
     expiresIn: `${env.jwtExpiresHours}h`,
   });
 }
@@ -44,6 +44,9 @@ export async function requireAuth(req, _res, next) {
   }
   const user = await User.findById(payload.sub);
   if (!user || !user.isActive) throw unauthorized('This account is not active.');
+  // A password change bumps the user's tokenVersion, which signs out every cookie issued before it.
+  // Cookies from before this field existed have no `tv` and count as version 0, so they work until the first change.
+  if ((payload.tv ?? 0) !== (user.tokenVersion ?? 0)) throw unauthorized('Your session has expired. Please log in again.');
   req.user = user;
   next();
 }

@@ -6,7 +6,7 @@ import bcrypt from 'bcryptjs';
 process.env.JWT_SECRET = 'test-secret-test-secret-test-secret';
 
 const hash = bcrypt.hashSync('Secret123!', 4);
-const mk = (_id, username, role) => ({ _id, username, role, isActive: true, passwordHash: hash, toJSON() { return { _id, username, role }; } });
+const mk = (_id, username, role) => ({ _id, username, role, isActive: true, passwordHash: hash, tokenVersion: 0, async save() {}, toJSON() { return { _id, username, role }; } });
 const admin = mk('a'.repeat(24), 'boss', 'admin');
 const staff = mk('b'.repeat(24), 'clerk', 'staff');
 const people = [admin, staff];
@@ -53,6 +53,7 @@ describe('POST /api/users validation', () => {
     const base = { name: 'Ana', username: 'ana', password: 'longenough1' };
     expect(paths(await post({ ...base, password: 'short' }))).toContain('body.password');
     expect(paths(await post({ ...base, password: 'x'.repeat(73) }))).toContain('body.password');
+    expect(paths(await post({ ...base, password: '😀'.repeat(24) }))).toContain('body.password'); // 24 characters but 96 bytes
     expect(paths(await post({ ...base, username: 'ana lim' }))).toContain('body.username');
     expect(paths(await post({ ...base, username: 'an' }))).toContain('body.username');
   });

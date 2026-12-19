@@ -4,19 +4,19 @@ import Court, { courtOrder } from '../models/Court.js';
 import Reservation from '../models/Reservation.js';
 import { validate } from '../middleware/validate.js';
 import { adminOnly } from '../middleware/auth.js';
-import { idParams, objectId, pesos } from '../lib/schemas.js';
+import { idParams, objectId, pesos, text } from '../lib/schemas.js';
 import { assertCompleteOrder, nextSortOrder, orderOperations } from '../lib/courtOrder.js';
 import { conflict, notFound } from '../lib/errors.js';
 
 const router = Router(); // mounted behind requireAuth
 
-const courtBody = z.object({
-  name: z.string().trim().min(1, 'Enter a court name.'),
+export const courtBody = z.object({
+  name: text(60, 'the court name').min(1, 'Enter a court name.'),
   type: z.enum(['indoor', 'outdoor']).default('outdoor'),
   status: z.enum(['active', 'maintenance']).default('active'),
   offPeakRate: pesos,
   peakRate: pesos,
-  notes: z.string().trim().default(''),
+  notes: text(300, 'the notes').default(''),
 });
 const listQuery = z.object({ status: z.enum(['active', 'maintenance']).optional() });
 const orderBody = z.strictObject({ ids: z.array(objectId).min(1, 'Send the courts in the order you want.').max(500) });

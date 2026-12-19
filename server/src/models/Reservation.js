@@ -53,5 +53,6 @@ const reservationSchema = new mongoose.Schema(
 reservationSchema.index({ date: 1, court: 1 });
 reservationSchema.index({ customer: 1 });
 reservationSchema.index({ paymentStatus: 1 });
+reservationSchema.index({ 'payments.paidAt': 1 }); // the revenue report finds payments by the day they were taken
 
 export default mongoose.model('Reservation', reservationSchema);

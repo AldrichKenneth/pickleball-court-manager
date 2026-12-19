@@ -145,6 +145,40 @@ describe('revenue (money collected, by Manila day)', () => {
   });
 });
 
+describe('revenue narrows to payments inside the range (payments.paidAt index)', () => {
+  it('a booking with payments inside and outside the range only counts the inside ones', async () => {
+    const court = await M.Court.findOne({ name: 'Court 2' });
+    // Played Jan 12; deposit taken Jan 5, balance Jan 12, a third payment Jan 20 (all Manila days, noon).
+    await seed({
+      date: '2027-01-12',
+      court,
+      start: 10,
+      hours: 1,
+      total: 900,
+      status: 'completed',
+      payments: [
+        { amount: 300, paidAt: '2027-01-05T04:00:00Z' },
+        { amount: 400, method: 'gcash', paidAt: '2027-01-12T04:00:00Z' },
+        { amount: 200, paidAt: '2027-01-20T04:00:00Z' },
+      ],
+    });
+    const mid = await get('/api/reports/revenue?from=2027-01-10&to=2027-01-15');
+    expect(mid.total).toBe(400);
+    expect(mid.paymentCount).toBe(1);
+    expect(mid.byMethod).toEqual({ cash: 0, gcash: 400, other: 0 });
+    const all = await get('/api/reports/revenue?from=2027-01-01&to=2027-01-31&groupBy=day');
+    expect(all.total).toBe(900);
+    expect(all.paymentCount).toBe(3);
+    const none = await get('/api/reports/revenue?from=2027-02-01&to=2027-02-05');
+    expect(none.total).toBe(0);
+  });
+
+  it('declares the index the report relies on', async () => {
+    const indexes = await M.Reservation.collection.indexes();
+    expect(indexes.some((i) => i.key && i.key['payments.paidAt'] === 1)).toBe(true);
+  });
+});
+
 describe('utilization', () => {
   it('Dec 15: Court 1 4/16 = 25%, Court 2 1/16 = 6%, overall 5/32 = 16%, cancelled hours not counted', async () => {
     const r = await get('/api/reports/utilization?from=2026-12-15&to=2026-12-15');
