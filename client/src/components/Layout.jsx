@@ -7,7 +7,6 @@ import { Button, Field, Loading, Modal, inputClass } from '@/components/ui';
 import { LIMITS } from '@/lib/limits';
 import { PASSWORD_TOO_LONG, isPasswordTooLong } from '@/lib/password';
 import { errorText, useToast } from '@/components/Toast';
-import { NAV_GROUPS, isActivePath } from '@/components/shell/nav';
 import { Rail, Sidebar } from '@/components/shell/Sidebar';
 import TabBar from '@/components/shell/TabBar';
 import TopBar from '@/components/shell/TopBar';
@@ -69,8 +68,6 @@ export function ChangePasswordModal({ onClose }) {
   );
 }
 
-const allItems = NAV_GROUPS.flatMap((g) => g.items);
-
 // True when a keystroke is going into a text box, where a shortcut like Ctrl+K should be left alone.
 const typingInField = (el) => el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable);
 
@@ -81,7 +78,6 @@ export default function Layout() {
   const [searching, setSearching] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
   const moreRef = useRef(null);
-  const title = allItems.find((i) => isActivePath(i, location.pathname))?.label ?? 'The Pickle Yard';
 
   useEffect(() => setMoreOpen(false), [location.pathname]);
   useEffect(() => {
@@ -108,7 +104,7 @@ export default function Layout() {
       <Sidebar {...menu} />
       <Rail {...menu} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar title={title} onSearch={() => setSearching(true)} />
+        <TopBar onSearch={() => setSearching(true)} />
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] outline-none md:p-6 xl:p-8">
           {/* The sidebar and tab bar stay put while the next page's file loads. */}
           <Suspense fallback={<Loading rows={4} />}>

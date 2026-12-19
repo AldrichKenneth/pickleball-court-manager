@@ -83,7 +83,7 @@ export function planDemoWeek({ now = new Date(), courts, customers, addons = [],
         const started = offset < 0 || (offset === 0 && startHour <= cur.hour);
         const finished = offset < 0 || (offset === 0 && endHour <= cur.hour);
         const roll = rng.next();
-        let status = 'reserved';
+        let status;
         if (finished) status = roll < 0.8 ? 'completed' : roll < 0.9 ? 'no_show' : 'cancelled';
         else if (started) status = roll < 0.7 ? 'completed' : 'reserved'; // in progress
         else status = roll < 0.9 ? 'reserved' : 'cancelled';

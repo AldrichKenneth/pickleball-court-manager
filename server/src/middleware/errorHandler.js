@@ -6,7 +6,6 @@ export function notFoundHandler(req, _res, next) {
 }
 
 // Every error leaves the API as { message, errors }.
-// eslint-disable-next-line no-unused-vars
 export function errorHandler(err, req, res, _next) {
   if (err instanceof HttpError) {
     return res.status(err.status).json({ message: err.message, errors: err.errors });

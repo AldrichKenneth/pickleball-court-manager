@@ -1,5 +1,4 @@
 // Pure helpers for the dashboard (no React), so the rules are easy to read and check.
-import { addDays } from '@/lib/dates';
 
 export const greeting = (hour) => (hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening');
 export const firstName = (name = '') => name.trim().split(/\s+/)[0] || '';

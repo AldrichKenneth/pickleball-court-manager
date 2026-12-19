@@ -17,6 +17,8 @@ const schema = z.object({
 // Where to go after logging in: the page the person was heading to, if the app remembered one. Only a path inside this
 // app is accepted (one slash, no backslash or control characters), so a crafted link can never send someone to another site.
 function nextPath(from) {
+  // The control-character range in this pattern is deliberate: those characters are rejected on purpose.
+  // eslint-disable-next-line no-control-regex
   if (typeof from !== 'string' || !from.startsWith('/') || from.startsWith('//') || /[\\\u0000-\u001f]/.test(from)) return '/';
   if (from === '/login' || from.startsWith('/login?') || from.startsWith('/login#') || from.startsWith('/login/')) return '/';
   return from;

@@ -14,8 +14,8 @@ function DateChip() {
   );
 }
 
-// The strip across the top of every page. Phones show the logo and the page name; tablets and desktops show search and the date.
-export default function TopBar({ title, onSearch }) {
+// The strip across the top of every page. Phones show the logo and the venue name; tablets and desktops show search and the date.
+export default function TopBar({ onSearch }) {
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur md:h-16 md:px-6 xl:px-8">
       <Link to="/" className="shrink-0 md:hidden" aria-label="The Pickle Yard, go to the dashboard">
