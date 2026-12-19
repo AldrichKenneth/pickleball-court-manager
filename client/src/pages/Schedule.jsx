@@ -7,6 +7,7 @@ import { get } from '@/api/client';
 import BookingDrawer from '@/components/BookingDrawer';
 import ReservationPanel from '@/components/ReservationPanel';
 import CourtChips from '@/components/schedule/CourtChips';
+import TodayLine from '@/components/TodayLine';
 import DateBar from '@/components/schedule/DateBar';
 import { NewReservationButton, WalkInButton } from '@/components/QuickActions';
 import Grid from '@/components/schedule/Grid';
@@ -17,6 +18,8 @@ import { EmptyState, ErrorState, Loading } from '@/components/ui';
 import { isValidDate, manilaToday } from '@/lib/dates';
 import { bookingCount, freeNow, weekOf } from '@/lib/schedule';
 import { addDays } from '@/lib/dates';
+
+const shortDay = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 export default function Schedule() {
   const [params, setParams] = useSearchParams();
@@ -122,25 +125,22 @@ export default function Schedule() {
     // and times stay visible. min-h keeps it usable on a phone held sideways (the page scrolls then).
     <div className="page-fill flex flex-col">
       <header className="mb-3 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div className="min-w-0">
-            <h1 className="text-[28px] font-extrabold leading-tight tracking-tight text-navy-900 md:text-[34px] [@media(max-height:32rem)]:sr-only">Schedule</h1>
-            {day && (
-              <p className="mt-0.5 flex items-center gap-2 text-sm text-slate-600 [@media(max-height:32rem)]:hidden" data-testid="schedule-context">
-                {isToday && free ? (
-                  <>
-                    <span aria-hidden="true" className="h-2 w-2 rounded-full bg-lime-400 ring-1 ring-brand-700" />
-                    {free.free} of {free.total} courts free now
-                  </>
-                ) : (
-                  <>
-                    {bookings} {bookings === 1 ? 'booking' : 'bookings'}
-                  </>
-                )}
-              </p>
-            )}
+        {/* Title and buttons on one row; the date, time and status under the title (under both on a phone). */}
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 md:items-end">
+          <div className="contents">
+            <h1 className="col-start-1 row-start-1 text-[28px] font-extrabold leading-tight tracking-tight text-navy-900 md:text-[34px] [@media(max-height:32rem)]:sr-only">Schedule</h1>
+            {/* Today's date, the time now and whether the venue is open, as on the Dashboard; then the day's state. */}
+            <TodayLine className="col-span-2 row-start-2 md:col-span-1 md:-mt-1 [@media(max-height:32rem)]:hidden">
+              {day && (
+                <span data-testid="schedule-context">
+                  {isToday && free
+                    ? `${free.free} of ${free.total} courts free now`
+                    : `${bookings} ${bookings === 1 ? 'booking' : 'bookings'} on ${shortDay(shownDate)}`}
+                </span>
+              )}
+            </TodayLine>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="col-start-2 row-start-1 flex shrink-0 items-center gap-2 md:row-span-2 md:self-end">
             <WalkInButton pending={walkIn.isPending} onClick={() => walkIn.mutate()} />
             <div className="hidden md:block">
               <NewReservationButton onClick={() => openDrawer({ date: liveToday })} disabled={!day} />

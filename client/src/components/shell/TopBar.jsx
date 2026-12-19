@@ -1,13 +1,15 @@
 import { Link } from 'react-router';
 import { Clock, Search } from 'lucide-react';
-import { manilaClock, useNow } from './hooks';
+import { manilaClock, useSecondTick } from './hooks';
 
+// The date and the time to the second. Fixed-width digits, so the box does not twitch as they change. Not a live
+// region: screen readers read it when they reach it, not every second.
 function DateChip() {
-  const now = useNow();
+  const now = useSecondTick();
   return (
     <div className="hidden h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-semibold text-navy-900 sm:flex" data-testid="clock">
       <Clock size={16} className="text-brand-600" aria-hidden="true" />
-      <span className="num">{manilaClock(now).label}</span>
+      <span className="num whitespace-nowrap">{manilaClock(now).labelSeconds}</span>
     </div>
   );
 }

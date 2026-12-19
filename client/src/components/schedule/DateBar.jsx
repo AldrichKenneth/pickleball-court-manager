@@ -1,24 +1,16 @@
-// Everything about choosing what the grid shows, in one card. Top row: step a day back or forward, tap the date to
-// open the calendar, jump to today, or tap a day of the week. Second row (under a thin line): which courts to show.
-// Today is always in its place (greyed out when you are on today), so nothing moves when you leave today.
+// Everything about choosing what the grid shows, in one card. Top row: Today (greyed out when you are on today),
+// a day back or forward, the date (tap it for the calendar), then the days of the week. Second row, under a thin
+// line: which courts to show. Nothing appears or disappears when you change day, so nothing shifts.
 import { useRef } from 'react';
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CircleCheck } from 'lucide-react';
 import DayStrip from '@/components/schedule/DayStrip';
 import { addDays } from '@/lib/dates';
 
-// "Tue, Dec 15", with the year only when it is not this year, so it fits a phone without cutting.
-const niceDate = (d, today) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    year: d.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric',
-    timeZone: 'UTC',
-  });
+const fmt = (d, opts) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { ...opts, timeZone: 'UTC' });
+// "Saturday, Dec 19" from tablets up, "Sat, Dec 19" on phones; the year only when it is not this year.
+const dateText = (d, today, weekday) => fmt(d, { weekday, month: 'short', day: 'numeric', year: d.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric' });
 
-// Every segment of the switcher: same height, same hover, a hairline between them.
-const segment = 'flex h-11 shrink-0 items-center justify-center text-navy-900 transition-colors hover:bg-slate-100 active:bg-slate-200 disabled:cursor-default disabled:text-slate-400 disabled:hover:bg-transparent';
-const arrow = `${segment} w-11 text-2xl leading-none`;
+const arrow = 'flex h-11 w-11 items-center justify-center text-navy-900 transition-colors hover:bg-slate-50 active:bg-slate-100 pointer-coarse:h-11 max-[379px]:w-10';
 
 export default function DateBar({ date, today, onPick, children }) {
   const picker = useRef(null);
@@ -32,28 +24,39 @@ export default function DateBar({ date, today, onPick, children }) {
     }
   };
   return (
-    <section aria-label="Choose a day and courts" className="rounded-2xl border border-slate-200 bg-white p-2 shadow-card lg:p-3" data-testid="date-bar">
-      <div className="lg:flex lg:items-center lg:gap-4">
-        <div className="relative flex min-w-0 items-center divide-x divide-slate-200 overflow-hidden rounded-xl bg-slate-50 ring-1 ring-slate-200 lg:shrink-0">
-          <button type="button" onClick={() => step(-1)} aria-label="Previous day" className={arrow}>
-            <span aria-hidden="true">‹</span>
+    <section aria-label="Choose a day and courts" className="rounded-2xl border border-slate-200 bg-white shadow-card" data-testid="date-bar">
+      <div className="px-3 pb-3 pt-3 lg:flex lg:items-center lg:gap-4 lg:px-5 lg:pb-4 lg:pt-5">
+        <div className="relative flex min-w-0 items-center gap-2 lg:shrink-0 lg:gap-3">
+          <button
+            type="button"
+            onClick={() => onPick(today)}
+            disabled={isToday}
+            data-testid="today-button"
+            className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-navy-900 ring-1 ring-inset ring-slate-200 transition-colors hover:bg-slate-50 disabled:bg-slate-50 disabled:text-slate-500 disabled:hover:bg-slate-50 lg:px-3.5"
+          >
+            <CircleCheck size={17} strokeWidth={2} aria-hidden="true" className="hidden text-brand-600 min-[400px]:block" />
+            Today
           </button>
+          <div className="flex shrink-0 divide-x divide-slate-200 overflow-hidden rounded-xl ring-1 ring-inset ring-slate-200">
+            <button type="button" onClick={() => step(-1)} aria-label="Previous day" className={arrow}>
+              <ChevronLeft size={18} strokeWidth={2.25} aria-hidden="true" />
+            </button>
+            <button type="button" onClick={() => step(1)} aria-label="Next day" className={arrow}>
+              <ChevronRight size={18} strokeWidth={2.25} aria-hidden="true" />
+            </button>
+          </div>
           <button
             type="button"
             onClick={openCalendar}
-            aria-label={`${niceDate(date, today)}. Pick another date.`}
-            className={`${segment} min-w-0 flex-1 gap-2 px-3 text-base font-bold lg:w-[13.5rem] lg:flex-none`}
+            className="inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl px-2 text-[15px] font-extrabold text-navy-900 transition-colors hover:bg-slate-50 lg:flex-none lg:justify-start lg:px-2.5 lg:text-[17px]"
           >
-            <CalendarDays size={18} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-brand-700" />
+            <CalendarDays size={19} strokeWidth={2} aria-hidden="true" className="shrink-0 text-brand-600" />
             <span className="truncate" data-testid="shown-date">
-              {niceDate(date, today)}
+              <span className="md:hidden">{dateText(date, today, 'short')}</span>
+              <span className="hidden md:inline">{dateText(date, today, 'long')}</span>
             </span>
-          </button>
-          <button type="button" onClick={() => step(1)} aria-label="Next day" className={arrow}>
-            <span aria-hidden="true">›</span>
-          </button>
-          <button type="button" onClick={() => onPick(today)} disabled={isToday} className={`${segment} px-4 text-sm font-semibold`} data-testid="today-button">
-            Today
+            <ChevronDown size={17} strokeWidth={2.25} aria-hidden="true" className="hidden shrink-0 text-brand-600 min-[400px]:block" />
+            <span className="sr-only">. Pick another date.</span>
           </button>
           <input
             ref={picker}
@@ -62,12 +65,13 @@ export default function DateBar({ date, today, onPick, children }) {
             aria-hidden="true"
             value={date}
             onChange={(e) => e.target.value && onPick(e.target.value)}
-            className="pointer-events-none absolute inset-x-12 bottom-0 h-px opacity-0"
+            className="pointer-events-none absolute bottom-0 right-0 h-px w-40 opacity-0"
           />
         </div>
-        <DayStrip className="mt-2 lg:mt-0 lg:flex-1" date={date} today={today} onPick={onPick} />
+        <span aria-hidden="true" className="hidden h-11 w-px shrink-0 bg-slate-200 lg:block" />
+        <DayStrip className="mt-4 lg:mt-0 lg:flex-1" date={date} today={today} onPick={onPick} />
       </div>
-      {children && <div className="mt-2 border-t border-slate-100 pt-2 lg:mt-3 lg:pt-3">{children}</div>}
+      {children && <div className="border-t border-slate-100 px-3 py-3 lg:px-5">{children}</div>}
     </section>
   );
 }

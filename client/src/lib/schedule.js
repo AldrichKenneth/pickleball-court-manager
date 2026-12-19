@@ -1,7 +1,7 @@
 // Pure helpers for the schedule page (no React), so the rules are easy to read and check.
 import { addDays } from '@/lib/dates';
 
-export const ROW = 56; // px per hour in the grid
+export const ROW = 60; // px per hour in the grid
 export const HEAD = 52; // px of the court-name header
 
 // One court's day as a list of items that together cover every hour exactly once:
@@ -41,6 +41,7 @@ export function courtItems(court, nowHour, isToday) {
     it.status = r?.status ?? 'reserved';
     it.paymentStatus = r?.paymentStatus ?? 'unpaid';
     it.balance = Math.max((r?.totalAmount ?? 0) - (r?.amountPaid ?? 0), 0);
+    it.paid = r?.amountPaid ?? 0;
     it.kind =
       it.status === 'completed' ? 'done'
       : it.status === 'no_show' ? 'noshow'

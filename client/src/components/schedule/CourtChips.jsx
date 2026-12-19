@@ -1,8 +1,9 @@
 // "All courts" or just one. Picking one court gives that court the whole width: the easy way to read a busy day on a phone.
-// Styled like the day tiles above them (same corners, border and fill; the chosen one navy). Always one row: when the
-// courts do not fit, the row slides sideways, with a soft fade at the cut edge and, for a mouse, round arrow buttons.
+// Round buttons after a small "Courts" label: the chosen one green with a tick, the rest white with just the name
+// (each court's type and bookings are in its column header). Always one row: when the courts do not fit, the row
+// slides sideways, with a soft fade at the cut edge and, for a mouse, round arrow buttons.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 
 const edgeBtn =
   'absolute top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white text-navy-900 shadow-[0_1px_3px_rgb(14_26_61/0.18)] ring-1 ring-slate-200 transition-colors hover:bg-slate-50 pointer-coarse:hidden';
@@ -40,10 +41,11 @@ export default function CourtChips({ courts, value, onChange }) {
         type="button"
         onClick={() => onChange(id)}
         aria-pressed={on}
-        className={`h-11 min-w-[9rem] shrink-0 rounded-xl px-5 text-sm md:min-w-[10rem] lg:min-w-[15rem] font-semibold transition-colors ${
-          on ? 'bg-navy-900 text-white shadow-[0_3px_8px_rgb(14_26_61/0.28)]' : 'bg-slate-50 text-navy-900 ring-1 ring-inset ring-slate-200 hover:bg-slate-100'
+        className={`inline-flex h-10 min-w-[6.5rem] shrink-0 items-center justify-center gap-1.5 rounded-full px-5 text-sm font-bold transition-colors pointer-coarse:h-11 md:min-w-[8.5rem] lg:min-w-[9.75rem] ${
+          on ? 'bg-brand-50 text-brand-800 ring-[1.5px] ring-inset ring-brand-500' : 'bg-white text-navy-900 ring-1 ring-inset ring-slate-200 hover:bg-slate-50'
         }`}
       >
+        {on && <Check size={16} strokeWidth={2.5} aria-hidden="true" />}
         {label}
       </button>
     );
@@ -53,14 +55,18 @@ export default function CourtChips({ courts, value, onChange }) {
     `pointer-events-none absolute inset-y-0 ${side === 'left' ? 'left-0 bg-gradient-to-r' : 'right-0 bg-gradient-to-l'} w-12 from-white to-transparent`;
 
   return (
-    <div className="relative">
+    <div className="flex items-center gap-3">
+      <span aria-hidden="true" className="hidden shrink-0 text-[11px] font-bold uppercase tracking-[0.1em] text-slate-500 md:block">
+        Courts
+      </span>
+    <div className="relative min-w-0 flex-1">
       <div
         ref={box}
         onScroll={measure}
         role="group"
         aria-label="Show courts"
         data-testid="court-chips"
-        className="-mx-2 -my-1 flex justify-center-safe gap-2 overflow-x-auto px-2 py-1 [scrollbar-width:none] lg:-mx-3 lg:px-3 [&::-webkit-scrollbar]:hidden"
+        className="-mx-2 -my-1 flex gap-2 overflow-x-auto px-2 py-1 [scrollbar-width:none] lg:-mx-3 lg:px-3 [&::-webkit-scrollbar]:hidden"
       >
         {chip('', 'All courts')}
         {courts.map((c) => chip(c._id, c.name))}
@@ -81,6 +87,7 @@ export default function CourtChips({ courts, value, onChange }) {
           </button>
         </>
       )}
+    </div>
     </div>
   );
 }

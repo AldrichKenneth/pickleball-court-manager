@@ -9,13 +9,12 @@ import { NewReservationButton, WalkInButton } from '@/components/QuickActions';
 import { manilaClock, useNow, useVenueStatus } from '@/components/shell/hooks';
 import { BookingsCard, CollectedCard, MonthCard, PhoneHero, UnpaidCard } from '@/components/dashboard/Stats';
 import TodayOnCourt from '@/components/dashboard/TodayOnCourt';
+import TodayLine from '@/components/TodayLine';
 import { NeedsAttention, UpNext } from '@/components/dashboard/Lists';
 import RevenuePanel from '@/components/dashboard/RevenuePanel';
 import { manilaToday } from '@/lib/dates';
 import { firstName, greeting, pctChange, previousMonthRange, rangeLabel, sum } from '@/lib/dashboard';
-import { hourLabel } from '@/components/ui';
 
-const longDate = (date) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const clock12 = (ms) => new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' }).format(new Date(ms));
 
 export default function Dashboard() {
@@ -44,7 +43,6 @@ export default function Dashboard() {
   const pendingToday = s ? Math.max(s.reservationsToday.bookedAmount - s.collectedToday, 0) : 0;
   const hasAttention = (s?.needsPayment.length ?? 0) > 0;
 
-  const venueText = !venue ? '' : venue.open ? `Open until ${hourLabel(venue.closeHour)}` : clock.hour < venue.openHour ? `Opens at ${hourLabel(venue.openHour)}` : 'Closed for today';
   const updated = summary.dataUpdatedAt ? clock12(summary.dataUpdatedAt) : null;
   const refresh = () => Promise.all([summary.refetch(), day.refetch(), util.refetch(), month.refetch()]);
 
@@ -58,10 +56,7 @@ export default function Dashboard() {
           <h1 className="text-[28px] font-extrabold leading-tight tracking-tight sm:text-[34px]">
             {greeting(clock.hour)}, {firstName(user?.name)}
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            {longDate(today)}
-            {venueText && ` · ${venueText}`}
-          </p>
+          <TodayLine className="mt-1.5" />
           <p className="text-xs text-slate-600" role="status">
             {summary.isError && s ? `Could not refresh. Showing the numbers from ${updated}.` : updated ? `Updated ${updated}` : ''}
             {updated && (
