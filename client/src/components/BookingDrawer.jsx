@@ -8,6 +8,7 @@ import SidePanel from '@/components/SidePanel';
 import { Button, Field, Modal, hourLabel, inputClass, peso } from '@/components/ui';
 import { RESERVATION_KEYS } from '@/components/reservationBits';
 import { CustomerForm } from '@/pages/Customers';
+import { LIMITS } from '@/lib/limits';
 
 function CustomerPicker({ customer, onChange }) {
   const [text, setText] = useState('');
@@ -337,13 +338,14 @@ export default function BookingDrawer({ initial, courts, today, onClose, onBooke
                 placeholder="Reference no. (optional)"
                 aria-label="Reference number"
                 value={referenceNo}
+                maxLength={LIMITS.referenceNo}
                 onChange={(e) => setReferenceNo(e.target.value)}
               />
             )}
           </div>
 
           <Field label="Notes (optional)">
-            <textarea className={inputClass} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <textarea className={inputClass} rows={2} value={notes} maxLength={LIMITS.bookingNotes} onChange={(e) => setNotes(e.target.value)} />
           </Field>
 
           {error && (

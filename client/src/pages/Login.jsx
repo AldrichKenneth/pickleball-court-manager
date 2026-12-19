@@ -1,21 +1,31 @@
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router';
+import { Navigate, useLocation, useNavigate } from 'react-router';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useAuth } from '@/context/AuthContext';
 import { Button, Field, inputClass } from '@/components/ui';
+import { LIMITS } from '@/lib/limits';
 
 const big = `${inputClass} !min-h-12 !text-base`;
 
 const schema = z.object({
-  username: z.string().trim().min(1, 'Enter your username.'),
-  password: z.string().min(1, 'Enter your password.'),
+  username: z.string().trim().min(1, 'Enter your username.').max(LIMITS.loginUsername, 'That username is too long.'),
+  password: z.string().min(1, 'Enter your password.').max(LIMITS.loginPassword, 'That password is too long.'),
 });
+
+// Where to go after logging in: the page the person was heading to, if the app remembered one. Only a path inside this
+// app is accepted (one slash, no backslash or control characters), so a crafted link can never send someone to another site.
+function nextPath(from) {
+  if (typeof from !== 'string' || !from.startsWith('/') || from.startsWith('//') || /[\\\u0000-\u001f]/.test(from)) return '/';
+  if (from === '/login' || from.startsWith('/login?') || from.startsWith('/login#') || from.startsWith('/login/')) return '/';
+  return from;
+}
 
 export default function Login() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
+  const next = nextPath(useLocation().state?.from);
   const [serverError, setServerError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const {
@@ -24,13 +34,13 @@ export default function Login() {
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(schema) });
 
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to={next} replace />;
 
   const onSubmit = async ({ username, password }) => {
     setServerError('');
     try {
       await login(username, password);
-      navigate('/', { replace: true });
+      navigate(next, { replace: true });
     } catch (err) {
       setServerError(err.message);
     }
@@ -45,7 +55,7 @@ export default function Login() {
           <p className="mt-1 text-sm text-slate-600">Log in to manage courts and bookings.</p>
         </div>
         <Field label="Username" error={errors.username?.message}>
-          <input className={big} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus aria-invalid={Boolean(errors.username)} {...register('username')} />
+          <input className={big} autoComplete="username" maxLength={LIMITS.loginUsername} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus aria-invalid={Boolean(errors.username)} {...register('username')} />
         </Field>
         <div>
           <label htmlFor="login-password" className="mb-1 block text-sm font-semibold text-navy-900">
@@ -57,6 +67,7 @@ export default function Login() {
               className={`${big} pr-20`}
               type={showPassword ? 'text' : 'password'}
               autoComplete="current-password"
+              maxLength={LIMITS.loginPassword}
               aria-invalid={Boolean(errors.password)}
               {...register('password')}
             />

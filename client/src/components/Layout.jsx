@@ -4,6 +4,8 @@ import { useForm } from 'react-hook-form';
 import { useAuth } from '@/context/AuthContext';
 import { patch } from '@/api/client';
 import { Button, Field, Loading, Modal, inputClass } from '@/components/ui';
+import { LIMITS } from '@/lib/limits';
+import { PASSWORD_TOO_LONG, isPasswordTooLong } from '@/lib/password';
 import { errorText, useToast } from '@/components/Toast';
 import { NAV_GROUPS, isActivePath } from '@/components/shell/nav';
 import { Rail, Sidebar } from '@/components/shell/Sidebar';
@@ -13,10 +15,13 @@ import MoreSheet from '@/components/shell/MoreSheet';
 import SearchDialog from '@/components/shell/SearchDialog';
 
 // Wraps every page that needs a login. Pass adminOnly on the route to restrict it further.
+// A logged-out visitor is sent to the login page, which remembers where they were going (a link they opened, or the page
+// they were on when the session ended) and brings them back there. After an explicit Log out nothing is remembered.
 export function ProtectedRoute({ adminOnly = false }) {
-  const { user, loading } = useAuth();
+  const { user, loading, signedOut } = useAuth();
+  const location = useLocation();
   if (loading) return <div className="p-10"><Loading rows={2} /></div>;
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to="/login" replace state={signedOut ? undefined : { from: `${location.pathname}${location.search}${location.hash}` }} />;
   if (adminOnly && user.role !== 'admin') return <Navigate to="/" replace />;
   return <Outlet />;
 }
@@ -46,10 +51,10 @@ export function ChangePasswordModal({ onClose }) {
     <Modal title="Change my password" onClose={onClose}>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <Field label="Current password" error={errors.currentPassword?.message}>
-          <input type="password" autoComplete="current-password" className={inputClass} {...register('currentPassword', { required: 'Enter your current password.' })} />
+          <input type="password" autoComplete="current-password" maxLength={LIMITS.loginPassword} className={inputClass} {...register('currentPassword', { required: 'Enter your current password.' })} />
         </Field>
         <Field label="New password" error={errors.newPassword?.message}>
-          <input type="password" autoComplete="new-password" className={inputClass} {...register('newPassword', { required: 'Enter a new password.', minLength: { value: 8, message: 'Use at least 8 characters.' } })} />
+          <input type="password" autoComplete="new-password" className={inputClass} {...register('newPassword', { required: 'Enter a new password.', minLength: { value: 8, message: 'Use at least 8 characters.' }, validate: (v) => !isPasswordTooLong(v) || PASSWORD_TOO_LONG })} />
         </Field>
         <Field label="Type the new password again" error={errors.confirm?.message}>
           <input type="password" autoComplete="new-password" className={inputClass} {...register('confirm', { validate: (v) => v === getValues('newPassword') || 'The two passwords do not match.' })} />

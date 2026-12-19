@@ -17,10 +17,11 @@ import { Badge, Button, EmptyState, ErrorState, Field, Loading, Modal, PageHeade
 import { errorText, useToast } from '@/components/Toast';
 import { Plus } from 'lucide-react';
 import Intro from '@/components/Intro';
+import { LIMITS } from '@/lib/limits';
 
 const pesos = z.coerce.number({ error: 'Enter an amount.' }).int('Use whole pesos.').min(0, 'Cannot be negative.');
 const schema = z.object({
-  name: z.string().trim().min(1, 'Enter a court name.'),
+  name: z.string().trim().min(1, 'Enter a court name.').max(LIMITS.courtName, `Keep the court name to ${LIMITS.courtName} characters or fewer.`),
   type: z.enum(['indoor', 'outdoor']),
   status: z.enum(['active', 'maintenance']),
   offPeakRate: pesos,
@@ -52,7 +53,7 @@ function CourtForm({ court, onDone }) {
   return (
     <form onSubmit={handleSubmit((v) => save.mutate(v))} className="space-y-4">
       <Field label="Name" error={errors.name?.message}>
-        <input className={inputClass} autoComplete="off" {...register('name')} />
+        <input className={inputClass} autoComplete="off" maxLength={LIMITS.courtName} {...register('name')} />
       </Field>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Type">

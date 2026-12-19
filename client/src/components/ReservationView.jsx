@@ -10,6 +10,7 @@ import { Button, ErrorState, Field, Loading, Modal, buttonClass, hourLabel, inpu
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { formatDate } from '@/lib/dates';
+import { LIMITS } from '@/lib/limits';
 
 const Row = ({ label, children, strong }) => (
   <div className="flex justify-between gap-4 py-2.5 text-sm">
@@ -116,7 +117,7 @@ function ReasonModal({ title, text, confirmLabel, danger, pending, error, onConf
     <Modal title={title} onClose={onClose}>
       <p className="mb-3 text-sm text-slate-600">{text}</p>
       <Field label="Reason (optional)">
-        <input className={inputClass} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
+        <input className={inputClass} value={reason} maxLength={LIMITS.reason} onChange={(e) => setReason(e.target.value)} autoFocus />
       </Field>
       {error && <p className={`mt-3 ${errorBox}`} role="alert">{error}</p>}
       <div className="mt-4 flex justify-end gap-2">
@@ -165,7 +166,7 @@ function DeleteModal({ r, pending, error, onConfirm, onClose }) {
       <p className="mt-2 text-sm text-slate-600">To keep the money on record and just free the hours, cancel the reservation instead.</p>
       <div className="mt-3">
         <Field label="Reason (optional)">
-          <input className={inputClass} value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder="For example: test booking" autoFocus />
+          <input className={inputClass} value={reason} maxLength={LIMITS.reason} onChange={(e) => setReason(e.target.value)} placeholder="For example: test booking" autoFocus />
         </Field>
       </div>
       {error && <p className={`mt-3 ${errorBox}`} role="alert">{error}</p>}
@@ -210,7 +211,7 @@ function PaymentModal({ balance, pending, error, onSubmit, onClose }) {
         </Field>
         {method !== 'cash' && (
           <Field label="Reference no. (optional)">
-            <input className={inputClass} value={referenceNo} onChange={(e) => setReferenceNo(e.target.value)} aria-label="Reference number" />
+            <input className={inputClass} value={referenceNo} maxLength={LIMITS.referenceNo} onChange={(e) => setReferenceNo(e.target.value)} aria-label="Reference number" />
           </Field>
         )}
         {error && <p className={errorBox} role="alert">{error}</p>}
@@ -476,6 +477,7 @@ export default function ReservationView({ id, onDeleted }) {
           aria-label="Reservation notes"
           placeholder="Anything the next person should know"
           value={notes ?? r.notes ?? ''}
+          maxLength={LIMITS.bookingNotes}
           onChange={(e) => setNotes(e.target.value)}
         />
         {notesDirty && (

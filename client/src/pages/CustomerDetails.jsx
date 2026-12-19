@@ -1,9 +1,10 @@
 // One customer: contact info, totals and booking history.
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { get } from '@/api/client';
 import { PaymentBadge, StatusBadge } from '@/components/reservationBits';
-import { Badge, DataTable, EmptyState, ErrorState, Loading, PageHeader, hourLabel, peso } from '@/components/ui';
+import { Badge, DataTable, EmptyState, ErrorState, Loading, PageHeader, Pagination, hourLabel, peso } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
 
 const Stat = ({ label, value, warn }) => (
@@ -12,20 +13,30 @@ const Stat = ({ label, value, warn }) => (
     <div className={`num mt-0.5 text-lg font-bold md:text-xl ${warn ? 'text-[#8a1f19]' : ''}`}>{value}</div>
   </div>
 );
+const LIMIT = 20; // bookings per page
 const looksLikePhone = (s) => /^[+\d][\d\s()-]{5,}$/.test(s ?? '');
 
 export default function CustomerDetails() {
   const { id } = useParams();
   const { data: customer, error } = useQuery({ queryKey: ['customer', id], queryFn: () => get(`/customers/${id}`) });
-  const { data: history, isLoading } = useQuery({ queryKey: ['customer-reservations', id], queryFn: () => get(`/customers/${id}/reservations`) });
+  // The page belongs to one customer: opening another customer starts at their first page.
+  const [pageState, setPageState] = useState({ id, page: 1 });
+  const page = pageState.id === id ? pageState.page : 1;
+  const setPage = (p) => setPageState({ id, page: p });
+  // 'customer-reservations' stays the first part of the key so a booking made or changed anywhere reloads this list.
+  const { data: history, isLoading } = useQuery({
+    queryKey: ['customer-reservations', id, { page }],
+    queryFn: () => get(`/customers/${id}/reservations`, { page, limit: LIMIT }),
+    // Turning a page keeps the old rows on screen until the new ones arrive, but never another customer's rows.
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === id ? previous : undefined),
+  });
 
   if (error) return <ErrorState error={error} />;
   if (!customer) return <Loading />;
 
   const items = history?.items ?? [];
-  const counted = items.filter((r) => r.status !== 'cancelled');
-  const spent = counted.reduce((sum, r) => sum + r.amountPaid, 0);
-  const owing = counted.filter((r) => r.status !== 'cancelled').reduce((sum, r) => sum + Math.max(r.totalAmount - r.amountPaid, 0), 0);
+  // The three numbers cover every booking this customer has, not just the page on screen (the server adds them up).
+  const totals = history?.totals;
 
   return (
     <div>
@@ -65,14 +76,14 @@ export default function CustomerDetails() {
       </section>
 
       <div className="mb-6 grid max-w-3xl grid-cols-3 gap-2 sm:gap-3">
-        <Stat label="Bookings" value={counted.length} />
-        <Stat label="Paid so far" value={peso(spent)} />
-        <Stat label="Still owing" value={peso(owing)} warn={owing > 0} />
+        <Stat label="Bookings" value={totals ? totals.bookings : '…'} />
+        <Stat label="Paid so far" value={totals ? peso(totals.paid) : '…'} />
+        <Stat label="Still owing" value={totals ? peso(totals.owing) : '…'} warn={(totals?.owing ?? 0) > 0} />
       </div>
 
       <h2 className="mb-3 text-lg font-bold">Booking history</h2>
       {isLoading && <Loading />}
-      {!isLoading && items.length === 0 && (
+      {!isLoading && (history?.total ?? 0) === 0 && (
         <EmptyState
           action={
             <Link to="/schedule?book=1" className="inline-flex min-h-10 items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 pointer-coarse:min-h-11">
@@ -112,6 +123,7 @@ export default function CustomerDetails() {
           ]}
         />
       )}
+      <Pagination page={page} limit={LIMIT} total={history?.total ?? 0} onChange={setPage} />
     </div>
   );
 }

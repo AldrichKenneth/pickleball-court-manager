@@ -288,7 +288,7 @@ function CourtRow({ s, day, nowFraction }) {
     ),
     free: () => (
       <>
-        {s.freeUntil === closeHour ? 'Free until closing' : `Free until ${hourLabel(s.freeUntil)}`}
+        {s.freeUntil === closeHour ? (openHour === 0 && closeHour === 24 ? 'Free for the rest of the day' : 'Free until closing') : `Free until ${hourLabel(s.freeUntil)}`}
         {next && ` · Next: ${next.customerName}`}
       </>
     ),

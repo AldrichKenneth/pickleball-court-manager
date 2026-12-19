@@ -5,7 +5,7 @@ import Reservation from '../models/Reservation.js';
 import { validate } from '../middleware/validate.js';
 import { idParams, pageQuery, text } from '../lib/schemas.js';
 import { notFound } from '../lib/errors.js';
-import { getWalkInGuest } from '../services/customerService.js';
+import { bookingTotals, getWalkInGuest } from '../services/customerService.js';
 import { withDerived } from '../services/reservationService.js';
 
 const router = Router(); // mounted behind requireAuth
@@ -60,12 +60,23 @@ router.get('/:id', validate({ params: idParams }), async (req, res) => {
   res.json(customer);
 });
 
-router.get('/:id/reservations', validate({ params: idParams }), async (req, res) => {
-  const items = await Reservation.find({ customer: req.valid.params.id })
-    .populate('court', 'name')
-    .sort({ date: -1, startHour: -1 })
-    .lean();
-  res.json({ items: items.map((r) => withDerived(r)) });
+// One page of a customer's bookings, newest first. The Walk-in guest collects every walk-in, so this list can get very
+// long. `totals` covers all of their bookings, not only this page, so the numbers on the customer's page stay right.
+router.get('/:id/reservations', validate({ params: idParams, query: z.object(pageQuery) }), async (req, res) => {
+  const { id } = req.valid.params;
+  const { page, limit } = req.valid.query;
+  const filter = { customer: id };
+  const [items, total, totals] = await Promise.all([
+    Reservation.find(filter)
+      .populate('court', 'name')
+      .sort({ date: -1, startHour: -1, _id: -1 }) // _id last, so two bookings at the same time never swap pages
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    Reservation.countDocuments(filter),
+    bookingTotals(id),
+  ]);
+  res.json({ items: items.map((r) => withDerived(r)), total, page, limit, totals });
 });
 
 router.post('/', validate({ body: customerBody }), async (req, res) => {

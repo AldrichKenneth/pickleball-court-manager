@@ -27,15 +27,10 @@ function useTyping() {
 
 const tabClass = 'relative flex min-h-16 flex-col items-center justify-center gap-1 text-[12px] font-semibold leading-none';
 
-// Phones: five fixed spots. Home, Schedule, a raised "New" button, Bookings, and More for everything else.
-export default function TabBar({ onOpenMore, moreRef, moreOpen }) {
-  const typing = useTyping();
-  const { pathname } = useLocation();
-  const inMore = !tabs.some((t) => isActivePath(t, pathname));
-  const attention = useAttentionCount();
-  const [home, schedule, bookings] = tabs;
-
-  const Tab = ({ item }) => (
+// One of the three plain tabs. Defined out here, not inside TabBar, so React keeps the same component between renders
+// instead of remounting every tab each time the bar re-renders.
+function Tab({ item }) {
+  return (
     <NavLink to={item.to} end={item.end} className={({ isActive }) => `${tabClass} ${isActive ? 'text-brand-700' : 'text-slate-500'}`}>
       {({ isActive }) => (
         <>
@@ -46,6 +41,15 @@ export default function TabBar({ onOpenMore, moreRef, moreOpen }) {
       )}
     </NavLink>
   );
+}
+
+// Phones: five fixed spots. Home, Schedule, a raised "New" button, Bookings, and More for everything else.
+export default function TabBar({ onOpenMore, moreRef, moreOpen }) {
+  const typing = useTyping();
+  const { pathname } = useLocation();
+  const inMore = !tabs.some((t) => isActivePath(t, pathname));
+  const attention = useAttentionCount();
+  const [home, schedule, bookings] = tabs;
 
   return (
     <nav

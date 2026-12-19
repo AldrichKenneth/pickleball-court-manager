@@ -52,9 +52,14 @@ export default function Receipt() {
     return () => window.removeEventListener('resize', measure);
   }, []);
 
-  // The tab's title becomes the PDF's file name when it is saved.
+  // The tab's title becomes the PDF's file name when it is saved. The page's usual title comes back when the receipt closes.
   useEffect(() => {
-    if (r) document.title = `Receipt AR-${r.reservationCode}`;
+    if (!r) return undefined;
+    const before = document.title;
+    document.title = `Receipt AR-${r.reservationCode}`;
+    return () => {
+      document.title = before;
+    };
   }, [r]);
 
   if (res.isLoading || set.isLoading) return <p className="p-8 text-sm text-slate-600">Loading the receipt…</p>;

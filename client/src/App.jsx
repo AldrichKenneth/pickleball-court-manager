@@ -13,10 +13,12 @@ import Dashboard from '@/pages/Dashboard';
 import Reports from '@/pages/Reports';
 import Users from '@/pages/Users';
 import Receipt from '@/pages/Receipt';
+import { PageTitle } from '@/lib/pageTitle';
 
 export default function App() {
   return (
     <BrowserRouter>
+      <PageTitle />
       <Routes>
         <Route path="/login" element={<Login />} />
 

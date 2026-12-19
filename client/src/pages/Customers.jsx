@@ -7,12 +7,13 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Link } from 'react-router';
 import { Plus } from 'lucide-react';
 import { get, post, put, del } from '@/api/client';
+import { LIMITS } from '@/lib/limits';
 import { Button, DataTable, EmptyState, ErrorState, Field, FilterField, Loading, Modal, PageHeader, Pagination, filterCardClass, inputClass } from '@/components/ui';
 import { errorText, useToast } from '@/components/Toast';
 
 const LIMIT = 10;
 // Same limit as the server. Short notes keep the table readable: they are for a quick reminder, not a story.
-export const NOTES_MAX = 120;
+export const NOTES_MAX = LIMITS.customerNotes;
 
 const schema = z.object({
   fullName: z.string().trim().min(1, 'Enter a name.'),
@@ -55,13 +56,13 @@ export function CustomerForm({ customer, onDone }) {
   return (
     <form onSubmit={handleSubmit((v) => save.mutate(v))} className="space-y-4">
       <Field label="Full name" error={errors.fullName?.message}>
-        <input className={inputClass} autoFocus autoComplete="off" {...register('fullName')} />
+        <input className={inputClass} autoFocus autoComplete="off" maxLength={LIMITS.customerName} {...register('fullName')} />
       </Field>
       <Field label="Contact number" error={errors.contactNumber?.message} hint="You can search for this customer by name or number when booking.">
-        <input className={inputClass} inputMode="tel" autoComplete="off" {...register('contactNumber')} />
+        <input className={inputClass} inputMode="tel" autoComplete="off" maxLength={LIMITS.customerContact} {...register('contactNumber')} />
       </Field>
       <Field label="Email (optional)" error={errors.email?.message}>
-        <input className={inputClass} type="email" autoComplete="off" {...register('email')} />
+        <input className={inputClass} type="email" autoComplete="off" maxLength={LIMITS.customerEmail} {...register('email')} />
       </Field>
       <Field label="Notes (optional)" error={errors.notes?.message}>
         <textarea
@@ -143,6 +144,7 @@ export default function Customers() {
             className={inputClass}
             placeholder="Name or contact number"
             value={searchText}
+            maxLength={80}
             onChange={(e) => setSearchText(e.target.value)}
             aria-label="Search customers"
           />

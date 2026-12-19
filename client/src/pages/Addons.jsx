@@ -10,9 +10,10 @@ import { Badge, Button, DataTable, EmptyState, ErrorState, Field, Loading, Modal
 import { errorText, useToast } from '@/components/Toast';
 import { Plus } from 'lucide-react';
 import Intro from '@/components/Intro';
+import { LIMITS } from '@/lib/limits';
 
 const schema = z.object({
-  name: z.string().trim().min(1, 'Enter a name.'),
+  name: z.string().trim().min(1, 'Enter a name.').max(LIMITS.addonName, `Keep the name to ${LIMITS.addonName} characters or fewer.`),
   unitPrice: z.coerce.number({ error: 'Enter a price.' }).int('Use whole pesos.').min(0, 'Cannot be negative.'),
 });
 
@@ -42,7 +43,7 @@ function AddonForm({ item, onDone }) {
   return (
     <form onSubmit={handleSubmit((v) => save.mutate(v))} className="space-y-4">
       <Field label="Name" error={errors.name?.message}>
-        <input className={inputClass} autoFocus placeholder="Paddle rental" {...register('name')} />
+        <input className={inputClass} autoFocus placeholder="Paddle rental" maxLength={LIMITS.addonName} {...register('name')} />
       </Field>
       <Field label="Price each (₱)" error={errors.unitPrice?.message} hint="Changing a price never changes old bookings.">
         <input className={inputClass} inputMode="numeric" {...register('unitPrice')} />

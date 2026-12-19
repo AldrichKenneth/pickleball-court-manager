@@ -9,6 +9,7 @@ import { get, put } from '@/api/client';
 import { errorText, useToast } from '@/components/Toast';
 import { Button, ErrorState, Field, Loading, PageHeader, hourLabel, inputClass } from '@/components/ui';
 import Intro from '@/components/Intro';
+import { LIMITS } from '@/lib/limits';
 
 const hour = (max) =>
   z.coerce.number({ error: 'Enter an hour.' }).int('Use a whole number.').min(0, 'Use 0 to ' + max).max(max, 'Use 0 to ' + max);
@@ -112,23 +113,23 @@ export default function Settings() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <Field label="Venue name" error={errors.venueName?.message}>
-                <input className={inputClass} autoComplete="organization" {...register('venueName')} />
+                <input className={inputClass} autoComplete="organization" maxLength={LIMITS.settingsDetail} {...register('venueName')} />
               </Field>
             </div>
             <div className="sm:col-span-2">
               <Field label="Address" error={errors.venueAddress?.message}>
-                <input className={inputClass} autoComplete="street-address" {...register('venueAddress')} />
+                <input className={inputClass} autoComplete="street-address" maxLength={LIMITS.settingsDetail} {...register('venueAddress')} />
               </Field>
             </div>
             <Field label="Contact number" error={errors.contactNumber?.message}>
-              <input className={inputClass} type="tel" autoComplete="tel" {...register('contactNumber')} />
+              <input className={inputClass} type="tel" autoComplete="tel" maxLength={LIMITS.settingsDetail} {...register('contactNumber')} />
             </Field>
             <Field label="Facebook page" error={errors.facebookPage?.message}>
-              <input className={inputClass} autoComplete="url" {...register('facebookPage')} />
+              <input className={inputClass} autoComplete="url" maxLength={LIMITS.settingsDetail} {...register('facebookPage')} />
             </Field>
             <div className="sm:col-span-2">
               <Field label="Booking link" error={errors.bookingLink?.message}>
-                <input className={inputClass} autoComplete="url" {...register('bookingLink')} />
+                <input className={inputClass} autoComplete="url" maxLength={LIMITS.settingsDetail} {...register('bookingLink')} />
               </Field>
             </div>
           </div>

@@ -11,20 +11,25 @@ import { useAuth } from '@/context/AuthContext';
 import { formatShort } from '@/lib/dates';
 import { Plus } from 'lucide-react';
 import Intro from '@/components/Intro';
+import { LIMITS } from '@/lib/limits';
+import { PASSWORD_TOO_LONG, isPasswordTooLong } from '@/lib/password';
 
-const password = z.string().min(8, 'Use at least 8 characters.').max(72, 'Use at most 72 characters.');
+// bcrypt reads 72 bytes, not 72 characters (see lib/password.js).
+const password = z.string().min(8, 'Use at least 8 characters.').refine((s) => !isPasswordTooLong(s), { message: PASSWORD_TOO_LONG });
+const name = z.string().trim().min(1, 'Enter a name.').max(LIMITS.userName, `Keep the name to ${LIMITS.userName} characters or fewer.`);
 const createSchema = z.object({
-  name: z.string().trim().min(1, 'Enter a name.'),
+  name,
   username: z
     .string()
     .trim()
     .toLowerCase()
     .min(3, 'At least 3 characters.')
+    .max(LIMITS.username, `Keep the username to ${LIMITS.username} characters or fewer.`)
     .regex(/^[a-z0-9._-]+$/, 'Use letters, numbers, dots, dashes or underscores only.'),
   role: z.enum(['staff', 'admin']),
   password,
 });
-const editSchema = z.object({ name: z.string().trim().min(1, 'Enter a name.'), role: z.enum(['staff', 'admin']) });
+const editSchema = z.object({ name, role: z.enum(['staff', 'admin']) });
 const resetSchema = z.object({ password });
 
 const roleHelp = 'Staff can book, take payments and see reports. Admins can also manage courts, add-ons, settings and users.';
@@ -63,10 +68,10 @@ function CreateForm({ onDone }) {
   return (
     <form onSubmit={handleSubmit((v) => { setServerError(''); save.mutate(v); })} className="space-y-4" noValidate>
       <Field label="Name" error={errors.name?.message}>
-        <input className={inputClass} autoComplete="off" {...register('name')} />
+        <input className={inputClass} autoComplete="off" maxLength={LIMITS.userName} {...register('name')} />
       </Field>
       <Field label="Username" error={errors.username?.message}>
-        <input className={inputClass} autoComplete="off" autoCapitalize="none" {...register('username')} />
+        <input className={inputClass} autoComplete="off" autoCapitalize="none" maxLength={LIMITS.username} {...register('username')} />
       </Field>
       <Field label="Role" error={errors.role?.message} hint={roleHelp}>
         <RoleSelect register={register} />
@@ -100,7 +105,7 @@ function EditForm({ user, isSelf, onDone }) {
   return (
     <form onSubmit={handleSubmit((v) => { setServerError(''); save.mutate(v); })} className="space-y-4" noValidate>
       <Field label="Name" error={errors.name?.message}>
-        <input className={inputClass} {...register('name')} />
+        <input className={inputClass} maxLength={LIMITS.userName} {...register('name')} />
       </Field>
       <Field label="Role" error={errors.role?.message} hint={isSelf ? 'You cannot change your own role. Ask another admin.' : roleHelp}>
         <RoleSelect register={register} disabled={isSelf} />

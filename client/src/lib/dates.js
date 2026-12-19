@@ -15,7 +15,14 @@ export const formatDate = (date) =>
     timeZone: 'UTC',
   });
 
-export const isValidDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
+// A real calendar date in "YYYY-MM-DD" form. Date.parse alone is not enough: it rolls "2026-02-30" over to March 2, so the
+// date is built and read back, and must come out the same.
+export const isValidDate = (s) => {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const [y, m, d] = s.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+};
 
 // Today's date in the venue's time zone (Manila), whatever the browser's time zone is.
 export const manilaToday = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
