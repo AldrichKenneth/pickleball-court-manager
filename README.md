@@ -1,4 +1,4 @@
-# The Pickle Yard: A Web-Based Court Reservation and Rental Management System for Pickleball Facilities
+# The Pickle Yard: A MERN-Stack Court Reservation, Scheduling, and Revenue Management System
 
 The Pickle Yard replaces the paper logbook and the group chat at a pickleball court rental business. Staff book courts by the
 hour on a visual schedule, record cash and GCash payments, keep customer histories and print receipts. The owner sees what
