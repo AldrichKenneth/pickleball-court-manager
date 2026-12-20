@@ -99,7 +99,7 @@ A shorter tool list is in [section 1](#1-installing-the-tools-windows).
 **1. Get the code**
 
 ```
-git clone <repository-url>
+git clone <https://github.com/AldrichKenneth/pickleball-court-manager>
 cd pickleball-manager
 ```
 
