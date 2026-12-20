@@ -5,7 +5,7 @@ hour on a visual schedule, record cash and GCash payments, keep customer histori
 was earned, how busy each court is and who still owes money. It is a full-stack web application (MongoDB, Express, React and
 Node.js) that works on desktops, tablets and phones.
 
-**Contents:** [Screenshots](#screenshots) | [Features](#features) | [Roles](#roles) | [Tech stack](#tech-stack) | [Quick start](#quick-start) | [Known limitations](#known-limitations) | [Design notes](#design-notes) | [Developer guide](#developer-guide)
+**Contents:** [Screenshots](#screenshots) | [Features](#features) | [Roles](#roles) | [Tech stack](#tech-stack) | [Data model](#data-model) | [Quick start](#quick-start) | [Known limitations](#known-limitations) | [Design notes](#design-notes) | [Developer guide](#developer-guide)
 
 ## Screenshots
 
@@ -71,10 +71,30 @@ Node.js) that works on desktops, tablets and phones.
 | Database | MongoDB (local), Mongoose 9 |
 | Quality | Vitest tests (unit tests plus database tests on a temporary in-memory MongoDB), ESLint |
 
+## Data model
+
+Eight MongoDB collections. A reservation stores its payments and add-on lines inside itself, and links to a customer, a court and
+the user who created it. Every booked hour is also a document in `slots`, and a unique partial index on court, date and hour is what
+makes double-booking impossible.
+
+![Data model: eight collections and how they connect](docs/data-model.png)
+
+| Collection | Holds |
+|---|---|
+| `users` | Admin and staff accounts (password stored as a bcrypt hash) |
+| `courts` | Courts with type, status, peak and off-peak rates, and display order |
+| `customers` | Customer records (soft delete with `isActive`) |
+| `addonitems` | Rentable extras and their prices |
+| `reservations` | Bookings, with embedded `payments[]` and `addOns[]` |
+| `slots` | One document per booked hour, with the unique index |
+| `settings` | One record of venue details, opening hours and peak hours |
+| `deletionlogs` | Who permanently deleted which reservation, when and why |
+
 ## Quick start
 
 You need **Node.js 22 or newer** and **MongoDB Community Server** running on your computer (the default install, no login).
-Step-by-step installation help for Windows is in [section 1](#1-installing-the-tools-windows).
+A complete step-by-step manual for Windows, from installing the software to logging in, is in [docs/SETUP.md](docs/SETUP.md).
+A shorter tool list is in [section 1](#1-installing-the-tools-windows).
 
 **1. Get the code**
 
